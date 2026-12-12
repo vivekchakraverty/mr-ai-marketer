@@ -3117,6 +3117,35 @@ export function getCaptionWriterModalStatus(): Promise<ModalProvisionStatus> {
   return getJson('/caption-writer/modal/status')
 }
 
+export interface FbigTopicRow {
+  posts: number
+  accounts: number
+  /** Percentile points above the niche average of within-account engagement, with a 90% interval. */
+  lift: number
+  lo: number
+  hi: number
+  score: number
+  formats: Record<string, number>
+  formatLift: number | null
+}
+
+export interface FbigTopicsResponse {
+  niche: string
+  posts: number
+  accounts: number
+  window: [string, string]
+  builtAt: string
+  reliability: { angles: number | null; topics: number | null }
+  weak: { angles: boolean; topics: boolean }
+  angles: (FbigTopicRow & { angle: string; label: string })[]
+  topics: (FbigTopicRow & { topic: string; variants: string[]; angles: string[]; angleLabels: string[] })[]
+}
+
+export async function suggestFbigTopics(niche: string, contentType: string): Promise<FbigTopicsResponse> {
+  const settings = await window.api.settings.getAll()
+  return postJson('/fbig-topics/suggest', { niche, contentType, hfToken: settings.hfToken.trim() })
+}
+
 export function assembleBrandDocument(
   intake: BrandIntakeInput,
   sections: Record<string, string>

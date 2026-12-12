@@ -21,6 +21,7 @@ export type Tool =
   | 'email'
   | 'video'
   | 'caption'
+  | 'fbtopics'
   | null
 
 export interface LibraryItem {

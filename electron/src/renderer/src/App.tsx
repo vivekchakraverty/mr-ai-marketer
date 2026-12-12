@@ -27,6 +27,7 @@ import BlogWriter from './routes/BlogWriter'
 import EmailWriter from './routes/EmailWriter'
 import VideoBrief from './routes/VideoBrief'
 import CaptionWriter from './routes/CaptionWriter'
+import FbigTopics from './routes/FbigTopics'
 import GuestPost from './routes/GuestPost'
 import TutorialMaker from './routes/TutorialMaker'
 import DocuMaker from './routes/DocuMaker'
@@ -42,7 +43,7 @@ function applyDebugRoute(): void {
   const route = window.api?.debugRoute
   if (!route) return
   const s = useAppStore.getState()
-  const toolRoutes = ['blog', 'guest', 'tutorial', 'docu', 'social', 'mastodon', 'tumblr', 'email', 'video', 'caption'] as const
+  const toolRoutes = ['blog', 'guest', 'tutorial', 'docu', 'social', 'mastodon', 'tumblr', 'email', 'video', 'caption', 'fbtopics'] as const
   if ((toolRoutes as readonly string[]).includes(route)) {
     s.openTool(route as (typeof toolRoutes)[number])
   } else if (route === 'hf-gate') {
@@ -94,6 +95,7 @@ function MainContent(): React.JSX.Element {
     if (tool === 'email') return <EmailWriter />
     if (tool === 'video') return <VideoBrief />
     if (tool === 'caption') return <CaptionWriter />
+    if (tool === 'fbtopics') return <FbigTopics />
     return <CreateHub />
   }
   return <Home />

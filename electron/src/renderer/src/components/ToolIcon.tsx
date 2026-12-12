@@ -11,6 +11,7 @@ export type ToolIconVariant =
   | 'email'
   | 'video'
   | 'caption'
+  | 'fbtopics'
 
 interface Props {
   variant: ToolIconVariant
@@ -29,7 +30,8 @@ const TOOL_COLOR: Record<ToolIconVariant, string> = {
   tumblr: 'var(--tool-tumblr)',
   email: 'var(--tool-email)',
   video: 'var(--tool-video)',
-  caption: 'var(--tool-caption)'
+  caption: 'var(--tool-caption)',
+  fbtopics: 'var(--tool-fbtopics)'
 }
 
 // Organic 4-corner-percentage "blob" radii, one per tool — matches the mockup's hand-drawn
@@ -46,7 +48,8 @@ const TOOL_BLOB: Record<ToolIconVariant, string> = {
   tumblr: '51% 49% 46% 54%',
   email: '47% 53% 52% 48%',
   video: '54% 46% 49% 51%',
-  caption: '46% 54% 51% 49%'
+  caption: '46% 54% 51% 49%',
+  fbtopics: '52% 48% 45% 55%'
 }
 
 export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Element {
@@ -339,6 +342,50 @@ export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Eleme
               borderRadius: 1.5 * scale
             }}
           />
+        </div>
+      )
+      break
+    case 'fbtopics':
+      // A lightbulb: a cream round bulb on a short base, rays drawn as three small ticks.
+      inner = (
+        <div style={glyphStyle}>
+          <div
+            style={{
+              position: 'absolute',
+              top: 4 * scale,
+              left: 6 * scale,
+              width: 12 * scale,
+              height: 12 * scale,
+              background: 'var(--surface)',
+              borderRadius: '50%'
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 15 * scale,
+              left: 9 * scale,
+              width: 6 * scale,
+              height: 5 * scale,
+              background: 'var(--surface)',
+              borderRadius: 1.5 * scale
+            }}
+          />
+          {[-1, 0, 1].map((d) => (
+            <div
+              key={d}
+              style={{
+                position: 'absolute',
+                top: (d === 0 ? 0 : 2) * scale,
+                left: (11 + d * 8) * scale,
+                width: 2 * scale,
+                height: 3 * scale,
+                background: 'var(--surface)',
+                borderRadius: 1 * scale,
+                transform: `rotate(${d * 35}deg)`
+              }}
+            />
+          ))}
         </div>
       )
       break

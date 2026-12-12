@@ -118,6 +118,14 @@ export default function CreateHub(): React.JSX.Element {
           description="Trained on captions that out-performed their own accounts, and it follows your hashtag and emoji counts."
           onClick={() => openTool('caption')}
         />
+        <ToolCard
+          size="hub"
+          index="11"
+          icon="fbtopics"
+          title="FB + IG Topic Ideas"
+          description="What to post about in your niche, ranked by how much it lifted real accounts above their own usual."
+          onClick={() => openTool('fbtopics')}
+        />
       </div>
     </div>
   )

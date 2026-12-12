@@ -112,6 +112,8 @@ hiddenimports = [
     "app.captionwriter.captions",
     "app.captionwriter.modal_runtime",
     "app.captionwriter.modal_backend",
+    "app.routers.fbig_topics",
+    "app.fbigtopics.stats",
     "app.routers.influencer_db",
     # The Community section. Both halves are listed: the bot poller and the Telethon account
     # client are reached through routers rather than imported at module scope anywhere on the
