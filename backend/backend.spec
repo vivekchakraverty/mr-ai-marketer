@@ -100,6 +100,20 @@ hiddenimports = [
     "app.brandforge.modal_runtime",
     "app.brandforge.modal_backend",
     "app.brandforge.modal_image_backend",
+    # Same lazy-import pattern for the Email Writer and Video Brief GPU paths: both routers import
+    # their modal_runtime inside the handler, so static analysis never sees these.
+    "app.emailwriter.modal_runtime",
+    "app.emailwriter.modal_backend",
+    "app.routers.video_brief",
+    "app.videobrief.briefs",
+    "app.videobrief.modal_runtime",
+    "app.videobrief.modal_backend",
+    "app.routers.caption_writer",
+    "app.captionwriter.captions",
+    "app.captionwriter.modal_runtime",
+    "app.captionwriter.modal_backend",
+    "app.routers.fbig_topics",
+    "app.fbigtopics.stats",
     "app.routers.influencer_db",
     # The Community section. Both halves are listed: the bot poller and the Telethon account
     # client are reached through routers rather than imported at module scope anywhere on the

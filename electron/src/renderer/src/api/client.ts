@@ -1,5 +1,5 @@
 import type { DocuFields, GuestFields, LibraryItem, PlanFields, TutorialFields } from '../state/types'
-import type { BlogFields } from '../state/types'
+import type { BlogFields, CaptionFields } from '../state/types'
 import type { Workbooks as TrackerWorkbooks } from '../components/tracker/formulas'
 import { reportError } from '../state/errors'
 
@@ -2992,6 +2992,158 @@ export function provisionEmailWriterModal(
 
 export function getEmailWriterModalStatus(): Promise<ModalProvisionStatus> {
   return getJson('/email-writer/modal/status')
+}
+
+/** Video Brief's Modal token: its own if set, else the Email Writer's, else Brand Studio's —
+ *  one Modal account is the normal case, and asking for the same token three times is worse. */
+export function videoBriefModalToken(settings: Awaited<ReturnType<typeof window.api.settings.getAll>>): {
+  modalTokenId: string
+  modalTokenSecret: string
+} {
+  return firstModalToken([settings.videoBriefModal, settings.emailWriterModal, settings.brandForge])
+}
+
+/** Caption Writer's Modal token, with the same fallbacks (then Video Brief's). */
+export function captionWriterModalToken(settings: Awaited<ReturnType<typeof window.api.settings.getAll>>): {
+  modalTokenId: string
+  modalTokenSecret: string
+} {
+  return firstModalToken([
+    settings.captionWriterModal,
+    settings.videoBriefModal,
+    settings.emailWriterModal,
+    settings.brandForge
+  ])
+}
+
+function firstModalToken(groups: { modalTokenId: string; modalTokenSecret: string }[]): {
+  modalTokenId: string
+  modalTokenSecret: string
+} {
+  for (const g of groups) {
+    if (g.modalTokenId.trim() && g.modalTokenSecret.trim()) {
+      return { modalTokenId: g.modalTokenId.trim(), modalTokenSecret: g.modalTokenSecret.trim() }
+    }
+  }
+  return { modalTokenId: '', modalTokenSecret: '' }
+}
+
+export interface VideoBriefShot {
+  time?: string
+  shot?: string
+  [key: string]: unknown
+}
+
+export interface VideoBrief {
+  prompt?: string
+  short_prompt?: string
+  hook?: string
+  subject?: string
+  setting?: string
+  people?: string
+  style?: string
+  lighting?: string
+  palette?: string | string[]
+  pacing?: string
+  on_screen_text?: string[]
+  shots?: (VideoBriefShot | string)[]
+  negative_prompt?: string
+  [key: string]: unknown
+}
+
+export interface GenerateVideoBriefResponse {
+  brief: VideoBrief
+  allChecksMet: boolean
+  checks: Record<string, boolean>
+  candidatesPassing: number
+  candidates: number
+  examples: string[]
+  instruction: string
+  seconds: number
+  libraryId: string
+}
+
+export async function generateVideoBrief(
+  topic: string,
+  niche: string,
+  contentType: string,
+  seconds: number
+): Promise<GenerateVideoBriefResponse> {
+  const settings = await window.api.settings.getAll()
+  return postJson('/video-brief/generate', {
+    topic,
+    niche,
+    contentType,
+    seconds: seconds > 0 ? seconds : null,
+    hfToken: settings.hfToken,
+    ...videoBriefModalToken(settings)
+  })
+}
+
+export function provisionVideoBriefModal(modalTokenId: string, modalTokenSecret: string): Promise<ModalProvisionStatus> {
+  return postJson('/video-brief/modal/provision', { modalTokenId, modalTokenSecret })
+}
+
+export function getVideoBriefModalStatus(): Promise<ModalProvisionStatus> {
+  return getJson('/video-brief/modal/status')
+}
+
+export interface GenerateCaptionResponse {
+  caption: string
+  allRulesMet: boolean
+  checks: Record<string, boolean>
+  candidatesPassing: number
+  candidates: number
+  alternatives: string[]
+  instruction: string
+  seconds: number
+  libraryId: string
+}
+
+export async function generateCaption(fields: CaptionFields): Promise<GenerateCaptionResponse> {
+  const settings = await window.api.settings.getAll()
+  return postJson('/caption-writer/generate', { ...fields, ...captionWriterModalToken(settings) })
+}
+
+export function provisionCaptionWriterModal(
+  modalTokenId: string,
+  modalTokenSecret: string,
+  hfToken: string
+): Promise<ModalProvisionStatus> {
+  return postJson('/caption-writer/modal/provision', { modalTokenId, modalTokenSecret, hfToken })
+}
+
+export function getCaptionWriterModalStatus(): Promise<ModalProvisionStatus> {
+  return getJson('/caption-writer/modal/status')
+}
+
+export interface FbigTopicRow {
+  posts: number
+  accounts: number
+  /** Percentile points above the niche average of within-account engagement, with a 90% interval. */
+  lift: number
+  lo: number
+  hi: number
+  score: number
+  formats: Record<string, number>
+  formatLift: number | null
+}
+
+export interface FbigTopicsResponse {
+  niche: string
+  posts: number
+  accounts: number
+  window: [string, string]
+  builtAt: string
+  reliability: { angles: number | null; topics: number | null }
+  weak: { angles: boolean; topics: boolean }
+  angles: (FbigTopicRow & { angle: string; label: string })[]
+  topics: (FbigTopicRow & { topic: string; variants: string[]; angles: string[]; angleLabels: string[] })[]
+}
+
+export async function suggestFbigTopics(niche: string, contentType: string): Promise<FbigTopicsResponse> {
+  const settings = await window.api.settings.getAll()
+  return postJson('/fbig-topics/suggest', { niche, contentType, hfToken: settings.hfToken.trim() })
 }
 
 export function assembleBrandDocument(

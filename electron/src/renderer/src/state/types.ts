@@ -19,11 +19,14 @@ export type Tool =
   | 'mastodon'
   | 'tumblr'
   | 'email'
+  | 'video'
+  | 'caption'
+  | 'fbtopics'
   | null
 
 export interface LibraryItem {
   id: string
-  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics'
+  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video' | 'Caption'
   title: string
   subtitle: string
   created_at: string
@@ -97,6 +100,30 @@ export interface TumblrFields {
 
 export interface EmailFields {
   instruction: string
+}
+
+export interface CaptionFields {
+  contentType: 'ig_post' | 'ig_reel' | 'fb_post' | 'fb_ad'
+  niche: string
+  /** What the post shows, e.g. "Video, 12 s, vertical" or "Image". */
+  media: string
+  topic: string
+  words: number
+  hashtags: number
+  emojis: number
+  cta: string
+  question: boolean
+  /** Ads only. */
+  button: string
+  headline: string
+}
+
+export interface VideoFields {
+  topic: string
+  niche: string
+  contentType: 'ig_reel' | 'ig_post' | 'fb_post' | 'fb_ad'
+  /** Target length in seconds; 0 means let the model decide. */
+  seconds: number
 }
 
 // Mirrors backend/vendor/dmstrategy INDUSTRY_LABELS exactly (routers/marketing_plan.py).
@@ -214,4 +241,25 @@ export const DEFAULT_DOCU_FIELDS: DocuFields = {
 
 export const DEFAULT_EMAIL_FIELDS: EmailFields = {
   instruction: ''
+}
+
+export const DEFAULT_CAPTION_FIELDS: CaptionFields = {
+  contentType: 'ig_post',
+  niche: 'Small-business promotions',
+  media: 'Image',
+  topic: '',
+  words: 40,
+  hashtags: 5,
+  emojis: 3,
+  cta: '',
+  question: false,
+  button: '',
+  headline: ''
+}
+
+export const DEFAULT_VIDEO_FIELDS: VideoFields = {
+  topic: '',
+  niche: 'Small-business promotions',
+  contentType: 'ig_reel',
+  seconds: 20
 }
