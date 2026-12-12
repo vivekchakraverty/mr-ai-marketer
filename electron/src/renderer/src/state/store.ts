@@ -4,6 +4,7 @@ import {
   DEFAULT_BLOG_FIELDS,
   DEFAULT_DOCU_FIELDS,
   DEFAULT_EMAIL_FIELDS,
+  DEFAULT_VIDEO_FIELDS,
   DEFAULT_SOCIAL_FIELDS,
   DEFAULT_GUEST_FIELDS,
   DEFAULT_MASTODON_FIELDS,
@@ -13,6 +14,7 @@ import {
   type BlogFields,
   type DocuFields,
   type EmailFields,
+  type VideoFields,
   type GuestFields,
   type LibraryItem,
   type MastodonFields,
@@ -97,6 +99,7 @@ interface AppState {
     mastodon: MastodonFields
     tumblr: TumblrFields
     email: EmailFields
+    video: VideoFields
   }
 
   goHome: () => void
@@ -124,6 +127,7 @@ interface AppState {
   setMastodonField: <K extends keyof MastodonFields>(field: K, value: MastodonFields[K]) => void
   setTumblrField: <K extends keyof TumblrFields>(field: K, value: TumblrFields[K]) => void
   setEmailField: <K extends keyof EmailFields>(field: K, value: EmailFields[K]) => void
+  setVideoField: <K extends keyof VideoFields>(field: K, value: VideoFields[K]) => void
 
   setHfStatus: (connected: boolean, username: string | null) => void
   setHfChecked: (checked: boolean) => void
@@ -205,7 +209,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     social: DEFAULT_SOCIAL_FIELDS,
     mastodon: DEFAULT_MASTODON_FIELDS,
     tumblr: DEFAULT_TUMBLR_FIELDS,
-    email: DEFAULT_EMAIL_FIELDS
+    email: DEFAULT_EMAIL_FIELDS,
+    video: DEFAULT_VIDEO_FIELDS
   },
 
   goHome: () => set({ route: 'home', tool: null, readerItem: null }),
@@ -245,6 +250,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setEmailField: (field, value) =>
     set((s) => ({ fields: { ...s.fields, email: { ...s.fields.email, [field]: value } } })),
+  setVideoField: (field, value) =>
+    set((s) => ({ fields: { ...s.fields, video: { ...s.fields.video, [field]: value } } })),
 
   setHfStatus: (connected, username) => set({ hfConnected: connected, hfUsername: username }),
   setHfChecked: (checked) => set({ hfChecked: checked }),

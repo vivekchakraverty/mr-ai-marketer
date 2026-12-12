@@ -102,6 +102,14 @@ export default function CreateHub(): React.JSX.Element {
           description="Trained on real marketing emails, so it sounds like a copywriter, not a chatbot."
           onClick={() => openTool('email')}
         />
+        <ToolCard
+          size="hub"
+          index="09"
+          icon="video"
+          title="Video Brief"
+          description="A shot-by-shot plan and a text-to-video prompt, modelled on real top-performing reels."
+          onClick={() => openTool('video')}
+        />
       </div>
     </div>
   )

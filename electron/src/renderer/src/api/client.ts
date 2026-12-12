@@ -2994,6 +2994,80 @@ export function getEmailWriterModalStatus(): Promise<ModalProvisionStatus> {
   return getJson('/email-writer/modal/status')
 }
 
+/** Video Brief's Modal token: its own if set, else the Email Writer's, else Brand Studio's —
+ *  one Modal account is the normal case, and asking for the same token three times is worse. */
+export function videoBriefModalToken(settings: Awaited<ReturnType<typeof window.api.settings.getAll>>): {
+  modalTokenId: string
+  modalTokenSecret: string
+} {
+  for (const g of [settings.videoBriefModal, settings.emailWriterModal, settings.brandForge]) {
+    if (g.modalTokenId.trim() && g.modalTokenSecret.trim()) {
+      return { modalTokenId: g.modalTokenId.trim(), modalTokenSecret: g.modalTokenSecret.trim() }
+    }
+  }
+  return { modalTokenId: '', modalTokenSecret: '' }
+}
+
+export interface VideoBriefShot {
+  time?: string
+  shot?: string
+  [key: string]: unknown
+}
+
+export interface VideoBrief {
+  prompt?: string
+  short_prompt?: string
+  hook?: string
+  subject?: string
+  setting?: string
+  people?: string
+  style?: string
+  lighting?: string
+  palette?: string | string[]
+  pacing?: string
+  on_screen_text?: string[]
+  shots?: (VideoBriefShot | string)[]
+  negative_prompt?: string
+  [key: string]: unknown
+}
+
+export interface GenerateVideoBriefResponse {
+  brief: VideoBrief
+  allChecksMet: boolean
+  checks: Record<string, boolean>
+  candidatesPassing: number
+  candidates: number
+  examples: string[]
+  instruction: string
+  seconds: number
+  libraryId: string
+}
+
+export async function generateVideoBrief(
+  topic: string,
+  niche: string,
+  contentType: string,
+  seconds: number
+): Promise<GenerateVideoBriefResponse> {
+  const settings = await window.api.settings.getAll()
+  return postJson('/video-brief/generate', {
+    topic,
+    niche,
+    contentType,
+    seconds: seconds > 0 ? seconds : null,
+    hfToken: settings.hfToken,
+    ...videoBriefModalToken(settings)
+  })
+}
+
+export function provisionVideoBriefModal(modalTokenId: string, modalTokenSecret: string): Promise<ModalProvisionStatus> {
+  return postJson('/video-brief/modal/provision', { modalTokenId, modalTokenSecret })
+}
+
+export function getVideoBriefModalStatus(): Promise<ModalProvisionStatus> {
+  return getJson('/video-brief/modal/status')
+}
+
 export function assembleBrandDocument(
   intake: BrandIntakeInput,
   sections: Record<string, string>

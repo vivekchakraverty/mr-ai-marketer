@@ -264,6 +264,8 @@ export interface AppSettings {
   marketingPlan: MarketingPlanSettings
   writerSpaces: WriterSpaceSettings
   emailWriterModal: EmailWriterModalSettings
+  /** Video Brief's own Modal account. Blank falls back to the Email Writer's, then Brand Studio's. */
+  videoBriefModal: EmailWriterModalSettings
   gameAnalysis: GameAnalysisSettings
   brandForge: BrandForgeSettings
   topicScout: TopicScoutSettings
@@ -287,6 +289,7 @@ export type SettingsPatch = Partial<
     | 'marketingPlan'
     | 'writerSpaces'
     | 'emailWriterModal'
+    | 'videoBriefModal'
     | 'gameAnalysis'
     | 'brandForge'
     | 'topicScout'
@@ -303,6 +306,7 @@ export type SettingsPatch = Partial<
   marketingPlan?: Partial<MarketingPlanSettings>
   writerSpaces?: Partial<WriterSpaceSettings>
   emailWriterModal?: Partial<EmailWriterModalSettings>
+  videoBriefModal?: Partial<EmailWriterModalSettings>
   gameAnalysis?: Partial<GameAnalysisSettings>
   brandForge?: Partial<BrandForgeSettings>
   topicScout?: Partial<TopicScoutSettings>
@@ -325,6 +329,7 @@ export const EMPTY_SETTINGS: AppSettings = {
   marketingPlan: { spaceUrl: '' },
   writerSpaces: { blogWriter: '', emailWriter: '' },
   emailWriterModal: { modalTokenId: '', modalTokenSecret: '', modalProvisionedAt: '' },
+  videoBriefModal: { modalTokenId: '', modalTokenSecret: '', modalProvisionedAt: '' },
   gameAnalysis: { igdbClientId: '', igdbClientSecret: '' },
   brandForge: { spaceId: '', modalTokenId: '', modalTokenSecret: '', modalProvisionedAt: '', modelRepo: '', imageBucket: '' },
   topicScout: {

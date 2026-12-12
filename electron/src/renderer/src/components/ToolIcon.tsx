@@ -9,6 +9,7 @@ export type ToolIconVariant =
   | 'mastodon'
   | 'tumblr'
   | 'email'
+  | 'video'
 
 interface Props {
   variant: ToolIconVariant
@@ -25,7 +26,8 @@ const TOOL_COLOR: Record<ToolIconVariant, string> = {
   social: 'var(--tool-social)',
   mastodon: 'var(--tool-mastodon)',
   tumblr: 'var(--tool-tumblr)',
-  email: 'var(--tool-email)'
+  email: 'var(--tool-email)',
+  video: 'var(--tool-video)'
 }
 
 // Organic 4-corner-percentage "blob" radii, one per tool — matches the mockup's hand-drawn
@@ -40,7 +42,8 @@ const TOOL_BLOB: Record<ToolIconVariant, string> = {
   social: '53% 47% 47% 53%',
   mastodon: '49% 51% 53% 47%',
   tumblr: '51% 49% 46% 54%',
-  email: '47% 53% 52% 48%'
+  email: '47% 53% 52% 48%',
+  video: '54% 46% 49% 51%'
 }
 
 export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Element {
@@ -331,6 +334,36 @@ export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Eleme
               height: 4 * scale,
               background: 'var(--paper)',
               borderRadius: 1.5 * scale
+            }}
+          />
+        </div>
+      )
+      break
+    case 'video':
+      // A clapper-ish frame: a cream screen with a play triangle cut in the badge color.
+      inner = (
+        <div style={glyphStyle}>
+          <div
+            style={{
+              position: 'absolute',
+              top: 5 * scale,
+              left: 2 * scale,
+              width: 20 * scale,
+              height: 14 * scale,
+              background: 'var(--surface)',
+              borderRadius: 3 * scale
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 8 * scale,
+              left: 9.5 * scale,
+              width: 0,
+              height: 0,
+              borderTop: `${4 * scale}px solid transparent`,
+              borderBottom: `${4 * scale}px solid transparent`,
+              borderLeft: `${6.5 * scale}px solid var(--tool-video)`
             }}
           />
         </div>

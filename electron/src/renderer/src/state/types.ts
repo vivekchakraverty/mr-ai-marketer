@@ -19,11 +19,12 @@ export type Tool =
   | 'mastodon'
   | 'tumblr'
   | 'email'
+  | 'video'
   | null
 
 export interface LibraryItem {
   id: string
-  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics'
+  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video'
   title: string
   subtitle: string
   created_at: string
@@ -97,6 +98,14 @@ export interface TumblrFields {
 
 export interface EmailFields {
   instruction: string
+}
+
+export interface VideoFields {
+  topic: string
+  niche: string
+  contentType: 'ig_reel' | 'ig_post' | 'fb_post' | 'fb_ad'
+  /** Target length in seconds; 0 means let the model decide. */
+  seconds: number
 }
 
 // Mirrors backend/vendor/dmstrategy INDUSTRY_LABELS exactly (routers/marketing_plan.py).
@@ -214,4 +223,11 @@ export const DEFAULT_DOCU_FIELDS: DocuFields = {
 
 export const DEFAULT_EMAIL_FIELDS: EmailFields = {
   instruction: ''
+}
+
+export const DEFAULT_VIDEO_FIELDS: VideoFields = {
+  topic: '',
+  niche: 'Small-business promotions',
+  contentType: 'ig_reel',
+  seconds: 20
 }

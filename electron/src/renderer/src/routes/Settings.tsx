@@ -7,6 +7,9 @@ import {
   provisionModalBackend,
   provisionEmailWriterModal,
   getEmailWriterModalStatus,
+  provisionVideoBriefModal,
+  getVideoBriefModalStatus,
+  videoBriefModalToken,
   pushLeadgenEnv,
   pushSocialPostEnv,
   testKeywordSurfer,
@@ -52,6 +55,8 @@ export default function Settings(): React.JSX.Element {
   const [modalStatus, setModalStatus] = useState<ModalProvisionStatus | null>(null)
   const [emailModalStatus, setEmailModalStatus] = useState<ModalProvisionStatus | null>(null)
   const [emailModalBusy, setEmailModalBusy] = useState(false)
+  const [videoModalStatus, setVideoModalStatus] = useState<ModalProvisionStatus | null>(null)
+  const [videoModalBusy, setVideoModalBusy] = useState(false)
   const [provisioning, setProvisioning] = useState(false)
 
   useEffect(() => {
@@ -173,6 +178,41 @@ export default function Settings(): React.JSX.Element {
     setSettings(next)
     void window.api.settings.setAll(next)
   }, [emailModalStatus?.status, settings])
+
+  useEffect(() => {
+    if (videoModalStatus?.status !== 'running') return
+    const timer = setInterval(() => {
+      getVideoBriefModalStatus()
+        .then(setVideoModalStatus)
+        .catch(() => undefined)
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [videoModalStatus?.status])
+
+  useEffect(() => {
+    if (videoModalStatus?.status !== 'ready' || settings.videoBriefModal.modalProvisionedAt) return
+    const next: AppSettings = {
+      ...settings,
+      videoBriefModal: { ...settings.videoBriefModal, modalProvisionedAt: new Date().toISOString() }
+    }
+    setSettings(next)
+    void window.api.settings.setAll(next)
+  }, [videoModalStatus?.status, settings])
+
+  /** Uses this section's token if set, else the Email Writer's, else Brand Studio's. */
+  async function handleProvisionVideoModal(): Promise<void> {
+    setVideoModalBusy(true)
+    setError('')
+    try {
+      await window.api.settings.setAll(settings)
+      const t = videoBriefModalToken(settings)
+      setVideoModalStatus(await provisionVideoBriefModal(t.modalTokenId, t.modalTokenSecret))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setVideoModalBusy(false)
+    }
+  }
 
   /** Falls back to the Brand Studio credentials, matching what the backend does at spawn:
    *  one Modal account, and being asked for the same token twice is the worse experience. */
@@ -894,6 +934,80 @@ export default function Settings(): React.JSX.Element {
               {emailModalStatus?.status === 'running' && emailModalStatus.hint && (
                 <div style={{ font: "600 11.5px/1.5 'Quicksand'", color: 'var(--ink-faint)' }}>
                   {emailModalStatus.hint}
+                </div>
+              )}
+            </div>
+          </Section>
+
+          <Section
+            title="Video Brief GPU"
+            optional
+            blurb="Video Brief runs only on your own Modal GPU: an 8-billion-parameter model writing several drafts at once needs a real graphics card. Setup deploys it into your Modal workspace once (about 5-10 minutes). After that a brief takes about 20 seconds, or 2 minutes when the GPU has gone to sleep. It uses an L40S, about $1.95 an hour while awake and nothing while asleep, so roughly a cent a brief plus 15-20 cents for each warm-up, paid from your Modal credits. The example briefs it learns from are read from Hugging Face with the token above. Leave these blank to use the Email Writer's or Brand Studio's Modal account."
+            accent="var(--tool-video)"
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <label style={label}>Modal token ID</label>
+                <input
+                  type="text"
+                  value={settings.videoBriefModal.modalTokenId}
+                  onChange={(e) =>
+                    setSettings((st) => ({
+                      ...st,
+                      videoBriefModal: { ...st.videoBriefModal, modalTokenId: e.target.value }
+                    }))
+                  }
+                  placeholder="ak-..."
+                  style={textInput}
+                />
+              </div>
+              <div>
+                <label style={label}>Modal token secret</label>
+                <input
+                  type="password"
+                  value={settings.videoBriefModal.modalTokenSecret}
+                  onChange={(e) =>
+                    setSettings((st) => ({
+                      ...st,
+                      videoBriefModal: { ...st.videoBriefModal, modalTokenSecret: e.target.value }
+                    }))
+                  }
+                  placeholder="as-..."
+                  style={textInput}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div
+                  style={{ ...secondaryButtonSmall, opacity: videoModalBusy ? 0.6 : 1 }}
+                  onClick={videoModalBusy ? undefined : () => void handleProvisionVideoModal()}
+                >
+                  {videoModalBusy
+                    ? 'Setting up…'
+                    : settings.videoBriefModal.modalProvisionedAt
+                      ? 'Set up again'
+                      : 'Set up the Video Brief GPU'}
+                </div>
+                {videoModalStatus ? (
+                  <span
+                    style={{
+                      font: "600 12px 'Quicksand'",
+                      color: videoModalStatus.status === 'error' ? 'var(--danger-ink)' : 'var(--ink-muted)'
+                    }}
+                  >
+                    {videoModalStatus.message || videoModalStatus.status}
+                    {videoModalStatus.status === 'running' && videoModalStatus.elapsedSeconds
+                      ? ` (${videoModalStatus.elapsedSeconds}s)`
+                      : ''}
+                  </span>
+                ) : (
+                  settings.videoBriefModal.modalProvisionedAt && (
+                    <span style={{ font: "600 12px 'Quicksand'", color: 'var(--ink-muted)' }}>Set up ✓</span>
+                  )
+                )}
+              </div>
+              {videoModalStatus?.status === 'running' && videoModalStatus.hint && (
+                <div style={{ font: "600 11.5px/1.5 'Quicksand'", color: 'var(--ink-faint)' }}>
+                  {videoModalStatus.hint}
                 </div>
               )}
             </div>
