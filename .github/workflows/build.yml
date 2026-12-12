@@ -100,7 +100,8 @@ jobs:
           ver=9.0
           url="https://github.com/GyanD/codexffmpeg/releases/download/${ver}/ffmpeg-${ver}-essentials_build.zip"
           curl -fsSL "$url" -o ffmpeg.zip
-          unzip -q ffmpeg.zip
+          # Git Bash on windows-latest no longer ships unzip (exit 127 on v2.0.0's first build); Python is set up above.
+          python -m zipfile -e ffmpeg.zip .
           mkdir -p resources/ffmpeg/win
           cp "ffmpeg-${ver}-essentials_build/bin/ffmpeg.exe"  resources/ffmpeg/win/
           cp "ffmpeg-${ver}-essentials_build/bin/ffprobe.exe" resources/ffmpeg/win/
