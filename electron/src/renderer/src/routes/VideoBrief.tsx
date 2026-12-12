@@ -61,6 +61,8 @@ export default function VideoBrief(): React.JSX.Element {
   const fields = useAppStore((s) => s.fields.video)
   const setField = useAppStore((s) => s.setVideoField)
   const goCreate = useAppStore((s) => s.goCreate)
+  const setCaptionField = useAppStore((s) => s.setCaptionField)
+  const openTool = useAppStore((s) => s.openTool)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<GenerateVideoBriefResponse | null>(null)
@@ -91,6 +93,15 @@ export default function VideoBrief(): React.JSX.Element {
     } catch {
       // Clipboard access can fail silently on some platforms — not worth an error.
     }
+  }
+
+  /** Hand the topic, niche and format to the Caption Writer, so the post's caption matches this video. */
+  function writeCaption(): void {
+    setCaptionField('topic', fields.topic.trim())
+    setCaptionField('niche', fields.niche)
+    setCaptionField('contentType', fields.contentType === 'fb_ad' ? 'fb_ad' : fields.contentType === 'fb_post' ? 'fb_post' : 'ig_reel')
+    setCaptionField('media', fields.seconds > 0 ? `Video, ${fields.seconds} s, vertical` : 'Video, vertical')
+    openTool('caption')
   }
 
   const b = result?.brief
@@ -237,6 +248,12 @@ export default function VideoBrief(): React.JSX.Element {
                 onClick={() => void copy('all', JSON.stringify(b, null, 2))}
               >
                 {copied === 'all' ? 'Copied ✓' : 'Copy as JSON'}
+              </div>
+              <div
+                style={{ font: "700 12.5px 'Quicksand'", color: 'var(--accent)', cursor: 'pointer' }}
+                onClick={writeCaption}
+              >
+                Write the caption →
               </div>
               <SaveButton
                 libraryId={result.libraryId}

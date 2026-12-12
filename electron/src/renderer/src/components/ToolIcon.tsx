@@ -10,6 +10,7 @@ export type ToolIconVariant =
   | 'tumblr'
   | 'email'
   | 'video'
+  | 'caption'
 
 interface Props {
   variant: ToolIconVariant
@@ -27,7 +28,8 @@ const TOOL_COLOR: Record<ToolIconVariant, string> = {
   mastodon: 'var(--tool-mastodon)',
   tumblr: 'var(--tool-tumblr)',
   email: 'var(--tool-email)',
-  video: 'var(--tool-video)'
+  video: 'var(--tool-video)',
+  caption: 'var(--tool-caption)'
 }
 
 // Organic 4-corner-percentage "blob" radii, one per tool — matches the mockup's hand-drawn
@@ -43,7 +45,8 @@ const TOOL_BLOB: Record<ToolIconVariant, string> = {
   mastodon: '49% 51% 53% 47%',
   tumblr: '51% 49% 46% 54%',
   email: '47% 53% 52% 48%',
-  video: '54% 46% 49% 51%'
+  video: '54% 46% 49% 51%',
+  caption: '46% 54% 51% 49%'
 }
 
 export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Element {
@@ -336,6 +339,52 @@ export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Eleme
               borderRadius: 1.5 * scale
             }}
           />
+        </div>
+      )
+      break
+    case 'caption':
+      // A speech bubble with a hash mark: a cream rounded body, a tail, and a # in the badge color.
+      inner = (
+        <div style={glyphStyle}>
+          <div
+            style={{
+              position: 'absolute',
+              top: 4 * scale,
+              left: 2 * scale,
+              width: 20 * scale,
+              height: 13 * scale,
+              background: 'var(--surface)',
+              borderRadius: 5 * scale
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 16 * scale,
+              left: 6 * scale,
+              width: 0,
+              height: 0,
+              borderLeft: `${2.5 * scale}px solid transparent`,
+              borderRight: `${2.5 * scale}px solid transparent`,
+              borderTop: `${4 * scale}px solid var(--surface)`
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 4 * scale,
+              left: 2 * scale,
+              width: 20 * scale,
+              height: 13 * scale,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              font: `800 ${10 * scale}px 'Quicksand'`,
+              color: 'var(--tool-caption)'
+            }}
+          >
+            #
+          </div>
         </div>
       )
       break

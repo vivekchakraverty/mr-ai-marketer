@@ -33,7 +33,8 @@ const TAPE_COLOR: Record<string, string> = {
   Email: 'rgba(246, 169, 122, .5)',
   Brand: 'rgba(129, 178, 154, .55)',
   Topics: 'rgba(143, 211, 244, .55)',
-  Video: 'rgba(232, 139, 168, .5)'
+  Video: 'rgba(232, 139, 168, .5)',
+  Caption: 'rgba(160, 148, 230, .5)'
 }
 
 const TAG_STYLE: Record<string, { bg: string; ink: string }> = {
@@ -46,7 +47,8 @@ const TAG_STYLE: Record<string, { bg: string; ink: string }> = {
   Email: { bg: '#ffe9d6', ink: '#c9752f' },
   Brand: { bg: '#dcefe4', ink: '#3f7d63' },
   Topics: { bg: '#d9eefb', ink: '#2c6f93' },
-  Video: { bg: '#fde3ec', ink: '#b5476b' }
+  Video: { bg: '#fde3ec', ink: '#b5476b' },
+  Caption: { bg: '#ebe7fb', ink: '#6a5acd' }
 }
 
 /** Neutral styling for a tool nobody assigned a colour to. Better a plain card than none. */

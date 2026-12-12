@@ -110,6 +110,14 @@ export default function CreateHub(): React.JSX.Element {
           description="A shot-by-shot plan and a text-to-video prompt, modelled on real top-performing reels."
           onClick={() => openTool('video')}
         />
+        <ToolCard
+          size="hub"
+          index="10"
+          icon="caption"
+          title="FB + IG Caption Writer"
+          description="Trained on captions that out-performed their own accounts, and it follows your hashtag and emoji counts."
+          onClick={() => openTool('caption')}
+        />
       </div>
     </div>
   )

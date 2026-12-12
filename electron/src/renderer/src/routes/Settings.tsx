@@ -10,6 +10,9 @@ import {
   provisionVideoBriefModal,
   getVideoBriefModalStatus,
   videoBriefModalToken,
+  provisionCaptionWriterModal,
+  getCaptionWriterModalStatus,
+  captionWriterModalToken,
   pushLeadgenEnv,
   pushSocialPostEnv,
   testKeywordSurfer,
@@ -57,6 +60,8 @@ export default function Settings(): React.JSX.Element {
   const [emailModalBusy, setEmailModalBusy] = useState(false)
   const [videoModalStatus, setVideoModalStatus] = useState<ModalProvisionStatus | null>(null)
   const [videoModalBusy, setVideoModalBusy] = useState(false)
+  const [captionModalStatus, setCaptionModalStatus] = useState<ModalProvisionStatus | null>(null)
+  const [captionModalBusy, setCaptionModalBusy] = useState(false)
   const [provisioning, setProvisioning] = useState(false)
 
   useEffect(() => {
@@ -198,6 +203,42 @@ export default function Settings(): React.JSX.Element {
     setSettings(next)
     void window.api.settings.setAll(next)
   }, [videoModalStatus?.status, settings])
+
+  useEffect(() => {
+    if (captionModalStatus?.status !== 'running') return
+    const timer = setInterval(() => {
+      getCaptionWriterModalStatus()
+        .then(setCaptionModalStatus)
+        .catch(() => undefined)
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [captionModalStatus?.status])
+
+  useEffect(() => {
+    if (captionModalStatus?.status !== 'ready' || settings.captionWriterModal.modalProvisionedAt) return
+    const next: AppSettings = {
+      ...settings,
+      captionWriterModal: { ...settings.captionWriterModal, modalProvisionedAt: new Date().toISOString() }
+    }
+    setSettings(next)
+    void window.api.settings.setAll(next)
+  }, [captionModalStatus?.status, settings])
+
+  async function handleProvisionCaptionModal(): Promise<void> {
+    setCaptionModalBusy(true)
+    setError('')
+    try {
+      await window.api.settings.setAll(settings)
+      const t = captionWriterModalToken(settings)
+      setCaptionModalStatus(
+        await provisionCaptionWriterModal(t.modalTokenId, t.modalTokenSecret, settings.hfToken.trim())
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setCaptionModalBusy(false)
+    }
+  }
 
   /** Uses this section's token if set, else the Email Writer's, else Brand Studio's. */
   async function handleProvisionVideoModal(): Promise<void> {
@@ -1008,6 +1049,80 @@ export default function Settings(): React.JSX.Element {
               {videoModalStatus?.status === 'running' && videoModalStatus.hint && (
                 <div style={{ font: "600 11.5px/1.5 'Quicksand'", color: 'var(--ink-faint)' }}>
                   {videoModalStatus.hint}
+                </div>
+              )}
+            </div>
+          </Section>
+
+          <Section
+            title="Caption Writer GPU"
+            optional
+            blurb="The FB + IG Caption Writer runs on your own Modal GPU. Before setup, open huggingface.co/vivekchakraverty/fbig-caption-qwen3-8b-v2 signed in with the same Hugging Face account as the token above and click Agree once: setup downloads the model with that token. Setup takes about 5-10 minutes; after that eight drafts take a few seconds, or about 2 minutes when the GPU has gone to sleep. It uses an L40S (about $1.95 an hour while awake, nothing while asleep), paid from your Modal credits. Leave these blank to use the Video Brief's, Email Writer's or Brand Studio's Modal account."
+            accent="var(--tool-caption)"
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <label style={label}>Modal token ID</label>
+                <input
+                  type="text"
+                  value={settings.captionWriterModal.modalTokenId}
+                  onChange={(e) =>
+                    setSettings((st) => ({
+                      ...st,
+                      captionWriterModal: { ...st.captionWriterModal, modalTokenId: e.target.value }
+                    }))
+                  }
+                  placeholder="ak-..."
+                  style={textInput}
+                />
+              </div>
+              <div>
+                <label style={label}>Modal token secret</label>
+                <input
+                  type="password"
+                  value={settings.captionWriterModal.modalTokenSecret}
+                  onChange={(e) =>
+                    setSettings((st) => ({
+                      ...st,
+                      captionWriterModal: { ...st.captionWriterModal, modalTokenSecret: e.target.value }
+                    }))
+                  }
+                  placeholder="as-..."
+                  style={textInput}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div
+                  style={{ ...secondaryButtonSmall, opacity: captionModalBusy ? 0.6 : 1 }}
+                  onClick={captionModalBusy ? undefined : () => void handleProvisionCaptionModal()}
+                >
+                  {captionModalBusy
+                    ? 'Setting up…'
+                    : settings.captionWriterModal.modalProvisionedAt
+                      ? 'Set up again'
+                      : 'Set up the Caption Writer GPU'}
+                </div>
+                {captionModalStatus ? (
+                  <span
+                    style={{
+                      font: "600 12px 'Quicksand'",
+                      color: captionModalStatus.status === 'error' ? 'var(--danger-ink)' : 'var(--ink-muted)'
+                    }}
+                  >
+                    {captionModalStatus.message || captionModalStatus.status}
+                    {captionModalStatus.status === 'running' && captionModalStatus.elapsedSeconds
+                      ? ` (${captionModalStatus.elapsedSeconds}s)`
+                      : ''}
+                  </span>
+                ) : (
+                  settings.captionWriterModal.modalProvisionedAt && (
+                    <span style={{ font: "600 12px 'Quicksand'", color: 'var(--ink-muted)' }}>Set up ✓</span>
+                  )
+                )}
+              </div>
+              {captionModalStatus?.status === 'running' && captionModalStatus.hint && (
+                <div style={{ font: "600 11.5px/1.5 'Quicksand'", color: 'var(--ink-faint)' }}>
+                  {captionModalStatus.hint}
                 </div>
               )}
             </div>

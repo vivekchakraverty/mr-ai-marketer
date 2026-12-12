@@ -1,5 +1,5 @@
 import type { DocuFields, GuestFields, LibraryItem, PlanFields, TutorialFields } from '../state/types'
-import type { BlogFields } from '../state/types'
+import type { BlogFields, CaptionFields } from '../state/types'
 import type { Workbooks as TrackerWorkbooks } from '../components/tracker/formulas'
 import { reportError } from '../state/errors'
 
@@ -3000,7 +3000,27 @@ export function videoBriefModalToken(settings: Awaited<ReturnType<typeof window.
   modalTokenId: string
   modalTokenSecret: string
 } {
-  for (const g of [settings.videoBriefModal, settings.emailWriterModal, settings.brandForge]) {
+  return firstModalToken([settings.videoBriefModal, settings.emailWriterModal, settings.brandForge])
+}
+
+/** Caption Writer's Modal token, with the same fallbacks (then Video Brief's). */
+export function captionWriterModalToken(settings: Awaited<ReturnType<typeof window.api.settings.getAll>>): {
+  modalTokenId: string
+  modalTokenSecret: string
+} {
+  return firstModalToken([
+    settings.captionWriterModal,
+    settings.videoBriefModal,
+    settings.emailWriterModal,
+    settings.brandForge
+  ])
+}
+
+function firstModalToken(groups: { modalTokenId: string; modalTokenSecret: string }[]): {
+  modalTokenId: string
+  modalTokenSecret: string
+} {
+  for (const g of groups) {
     if (g.modalTokenId.trim() && g.modalTokenSecret.trim()) {
       return { modalTokenId: g.modalTokenId.trim(), modalTokenSecret: g.modalTokenSecret.trim() }
     }
@@ -3066,6 +3086,35 @@ export function provisionVideoBriefModal(modalTokenId: string, modalTokenSecret:
 
 export function getVideoBriefModalStatus(): Promise<ModalProvisionStatus> {
   return getJson('/video-brief/modal/status')
+}
+
+export interface GenerateCaptionResponse {
+  caption: string
+  allRulesMet: boolean
+  checks: Record<string, boolean>
+  candidatesPassing: number
+  candidates: number
+  alternatives: string[]
+  instruction: string
+  seconds: number
+  libraryId: string
+}
+
+export async function generateCaption(fields: CaptionFields): Promise<GenerateCaptionResponse> {
+  const settings = await window.api.settings.getAll()
+  return postJson('/caption-writer/generate', { ...fields, ...captionWriterModalToken(settings) })
+}
+
+export function provisionCaptionWriterModal(
+  modalTokenId: string,
+  modalTokenSecret: string,
+  hfToken: string
+): Promise<ModalProvisionStatus> {
+  return postJson('/caption-writer/modal/provision', { modalTokenId, modalTokenSecret, hfToken })
+}
+
+export function getCaptionWriterModalStatus(): Promise<ModalProvisionStatus> {
+  return getJson('/caption-writer/modal/status')
 }
 
 export function assembleBrandDocument(
