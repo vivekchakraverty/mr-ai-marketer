@@ -647,6 +647,19 @@ export interface BlogImage {
   caption: string | null
 }
 
+/** A link the backend placed in the article. Outbound links all go to Tranco top-1M
+ *  domains; internal ones come from the user's own sitemap. */
+export interface BlogLink {
+  kind: 'outbound' | 'internal'
+  url: string
+  anchor: string
+  title: string
+  domain: string
+  /** Relevance score; its scale depends on the model that scored it. */
+  score: number
+  trancoRank: number | null
+}
+
 export interface GenerateBlogResponse {
   title: string
   markdown: string
@@ -654,6 +667,10 @@ export interface GenerateBlogResponse {
   docxPath: string | null
   docxUrl: string | null
   libraryId: string
+  links: BlogLink[]
+  /** Why fewer links than the budget were added, which model scored them, etc. */
+  linkNotes: string[]
+  wordCount: number
 }
 
 /**

@@ -247,6 +247,22 @@ Mastodon timing is specific to your server.
 ### Create
 
 **Blog Writer.** SEO-shaped articles from a topic and a keyword, exported as a Word document.
+After writing, it adds links:
+
+- **Outbound:** 2–4 per 1,000 words. They go only to sites on the
+  [Tranco](https://tranco-list.eu) top-1M list that showed up in a web search for the topic
+  and its section headings. Social media and Q&A sites are skipped, and every page is
+  checked to make sure it loads.
+- **Internal:** 2–3 to your own pages, if you enter your website. They're taken from its
+  sitemap, its WordPress API or its RSS feed.
+
+Relevance is scored with the small `BAAI/bge-small-en-v1.5` embedding model, run locally.
+Links are only placed where the score clears a threshold, so a thin topic can get fewer
+links. The links appear in both the article and the .docx.
+
+The Tranco list is served from a Cloudflare Worker (`cloudflare/tranco-mirror/`) that keeps
+a daily copy in R2. The app downloads it about once a week into a local index, so lookups
+never depend on tranco-list.eu being up.
 
 **Guest Post Suggester.** Finds sites that publish outside contributors, ranked by authority,
 and pulls out their submission details.
@@ -484,6 +500,8 @@ Set these in your environment, or in a `.env` file in `backend/`:
 | --- | --- | --- |
 | `HF_TOKEN` | Almost everything | Your Hugging Face token. Can also be set in the Settings screen. |
 | `BLOG_WRITER_SPACE` | Blog Writer | The Space you deployed, e.g. `you/blog-writer`. |
+| `TRANCO_MIRROR_URL` | Blog Writer links | Your deployment of `cloudflare/tranco-mirror`. Defaults to the repo owner's; if it can't be reached, the app falls back to tranco-list.eu. |
+| `BRAVE_SEARCH_API_KEY` | Blog Writer links (optional) | Uses Brave Search to find outbound-link candidates instead of DuckDuckGo's HTML page. |
 | `EMAIL_WRITER_SPACE` | Email Writer | Your email-model Space. |
 | `BRANDFORGE_SPACE` | Brand Studio | Your brand-model Space. Also settable in Settings. |
 | `MARKETING_PLAN_SPACE` | Marketing Plan | A Space that generates the whole plan — see [Generating plans on a Space](#generating-plans-on-a-space). Without it, plans are built on this machine as before. Also settable in Settings. |

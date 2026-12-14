@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { generateBlog, type GenerateBlogResponse } from '../api/client'
 import BackendImage from '../components/BackendImage'
 import BrandVoiceSelect from '../components/BrandVoiceSelect'
@@ -23,6 +23,19 @@ export default function BlogWriter(): React.JSX.Element {
   const [error, setError] = useState('')
   const [showSend, setShowSend] = useState(false)
   const [brandVoiceId, setBrandVoiceId] = useState('')
+
+  // The website rarely changes between articles, so remember it on this machine.
+  useEffect(() => {
+    if (!fields.siteUrl) {
+      const saved = localStorage.getItem('blogWriter.siteUrl')
+      if (saved) setBlogField('siteUrl', saved)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  function setSiteUrl(value: string): void {
+    setBlogField('siteUrl', value)
+    localStorage.setItem('blogWriter.siteUrl', value.trim())
+  }
 
   async function handleGenerate(): Promise<void> {
     if (!requireHf()) return
@@ -102,6 +115,19 @@ export default function BlogWriter(): React.JSX.Element {
             />
           </div>
           <div>
+            <label style={label}>Your website</label>
+            <input
+              value={fields.siteUrl ?? ''}
+              onChange={(e) => setSiteUrl(e.target.value)}
+              placeholder="e.g. example.com — for internal links"
+              style={textInput}
+            />
+            <div style={{ font: "600 11.5px/1.45 'Quicksand'", color: 'var(--ink-muted)', marginTop: 5 }}>
+              Optional. 2–3 links to your own pages come from its sitemap; 2–4 outbound links per 1,000 words go to
+              relevant Tranco top-1M sites.
+            </div>
+          </div>
+          <div>
             <label style={label}>Content goal</label>
             <SegmentedControl options={BLOG_GOAL_OPTIONS} value={fields.contentGoal} onChange={(v) => setBlogField('contentGoal', v)} />
           </div>
@@ -167,6 +193,7 @@ export default function BlogWriter(): React.JSX.Element {
                 </div>
                 <h1 style={{ font: "700 32px/1.25 'Kalam'", color: 'var(--ink)', margin: '12px 0 0' }}>{result.title}</h1>
                 <MarkdownPanel markdown={result.markdown} />
+                {(result.links.length > 0 || result.linkNotes.length > 0) && <LinksPanel result={result} />}
                 {result.images.length > 0 && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12, marginTop: 24 }}>
                     {result.images.map((img, i) => (
@@ -198,6 +225,36 @@ export default function BlogWriter(): React.JSX.Element {
           onClose={() => setShowSend(false)}
         />
       )}
+    </div>
+  )
+}
+
+function LinksPanel({ result }: { result: GenerateBlogResponse }): React.JSX.Element {
+  const outbound = result.links.filter((l) => l.kind === 'outbound')
+  const internal = result.links.filter((l) => l.kind === 'internal')
+  const row = { font: "600 12.5px/1.5 'Quicksand'", color: 'var(--ink-body)', margin: '4px 0 0' }
+  const muted = { color: 'var(--ink-faint)' }
+  return (
+    <div style={{ marginTop: 26, paddingTop: 18, borderTop: '2px dashed var(--border-paper)' }}>
+      <div style={{ font: "700 11.5px 'Quicksand'", letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-placeholder)' }}>
+        Links added · {outbound.length} outbound · {internal.length} internal
+      </div>
+      {result.links.map((l) => (
+        <div key={l.url} style={row}>
+          <span style={{ ...pill, padding: '1px 8px', fontSize: 11, marginRight: 8 }}>{l.kind === 'outbound' ? 'Out' : 'Internal'}</span>
+          “{l.anchor}” →{' '}
+          <span style={{ color: 'var(--accent)', cursor: 'pointer' }} onClick={() => void window.api.openExternal(l.url)}>
+            {l.domain}
+          </span>
+          {l.trancoRank != null && <span style={muted}> · Tranco #{l.trancoRank.toLocaleString()}</span>}
+          {l.title && <span style={muted}> · {l.title}</span>}
+        </div>
+      ))}
+      {result.linkNotes.map((n) => (
+        <div key={n} style={{ ...row, ...muted, fontSize: 12 }}>
+          {n}
+        </div>
+      ))}
     </div>
   )
 }

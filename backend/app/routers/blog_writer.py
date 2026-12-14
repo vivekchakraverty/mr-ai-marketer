@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ..services import brand_voice
+from ..services import blog_links, brand_voice, docx_links, tranco
 from ..services.genqueue import queue_slot
 from gradio_client import Client
 from pydantic import BaseModel
@@ -41,12 +41,25 @@ class GenerateBlogRequest(BaseModel):
     contentGoal: str = "Informational"
     # Optional Library id of a Brand Studio document; folded into `brief` below.
     brandVoiceId: str = ""
+    # The user's own site, for internal links (sitemap / WordPress API / RSS). Optional.
+    siteUrl: str = ""
+    addLinks: bool = True
     hfToken: str = ""
 
 
 class BlogImage(BaseModel):
     url: str
     caption: str | None = None
+
+
+class BlogLink(BaseModel):
+    kind: str  # outbound | internal
+    url: str
+    anchor: str
+    title: str
+    domain: str
+    score: float
+    trancoRank: int | None = None
 
 
 class GenerateBlogResponse(BaseModel):
@@ -56,6 +69,9 @@ class GenerateBlogResponse(BaseModel):
     docxPath: str | None
     docxUrl: str | None
     libraryId: str
+    links: list[BlogLink] = []
+    linkNotes: list[str] = []
+    wordCount: int = 0
 
 
 def _outputs_url(path: Path) -> str:
@@ -68,6 +84,11 @@ def generate_blog(body: GenerateBlogRequest) -> GenerateBlogResponse:
         raise HTTPException(status_code=400, detail="Topic is required.")
     if not body.hfToken.strip():
         raise HTTPException(status_code=400, detail="Please connect your Hugging Face account.")
+
+    if body.addLinks:
+        # The Space takes minutes; build or refresh the Tranco index meanwhile so the
+        # link step doesn't wait on an 8 MB download afterwards.
+        tranco.warm_in_background()
 
     try:
         client = _get_client()
@@ -114,7 +135,44 @@ def generate_blog(body: GenerateBlogRequest) -> GenerateBlogResponse:
             docx_path = str(dest)
             docx_url = _outputs_url(dest)
 
-    item = db.add_item(tool="Blog", title=body.topic, subtitle="Blog article", content=preview, output_path=docx_path)
+    markdown = preview if isinstance(preview, str) else str(preview or "")
+    links: list[BlogLink] = []
+    notes: list[str] = []
+    word_count = blog_links.count_words(markdown)
+    if body.addLinks and markdown.strip():
+        try:
+            linked = blog_links.add_links(
+                markdown,
+                topic=body.topic,
+                primary_keyword=body.primaryKeyword,
+                secondary_keyword=body.secondaryKeyword,
+                site_url=body.siteUrl,
+                hf_token=body.hfToken,
+            )
+            markdown = linked.markdown
+            links = [BlogLink(**vars(link)) for link in linked.links]
+            notes = linked.notes
+            if linked.relevanceModel and links:
+                notes.append(f"Relevance scored with {linked.relevanceModel}.")
+        except Exception as err:  # noqa: BLE001 — links are an extra; never lose the article over them
+            notes.append(f"Links were skipped: {err}")
+        if docx_path and links:
+            try:
+                missed = docx_links.add_hyperlinks(docx_path, [(link.anchor, link.url) for link in links])
+                if missed:
+                    notes.append(f"{len(missed)} link(s) are in the article but not the .docx (anchor split by formatting).")
+            except Exception as err:  # noqa: BLE001
+                notes.append(f"Couldn't add links to the .docx: {err}")
+
+    item = db.add_item(tool="Blog", title=body.topic, subtitle="Blog article", content=markdown, output_path=docx_path)
     return GenerateBlogResponse(
-        title=body.topic, markdown=preview, images=images, docxPath=docx_path, docxUrl=docx_url, libraryId=item["id"]
+        title=body.topic,
+        markdown=markdown,
+        images=images,
+        docxPath=docx_path,
+        docxUrl=docx_url,
+        libraryId=item["id"],
+        links=links,
+        linkNotes=notes,
+        wordCount=word_count,
     )

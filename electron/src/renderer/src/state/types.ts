@@ -55,6 +55,8 @@ export interface BlogFields {
   brief: string
   targetWordCount: number
   contentGoal: string
+  /** The user's own site; its sitemap supplies the 2-3 internal links. Optional. */
+  siteUrl: string
 }
 
 export interface GuestFields {
@@ -195,7 +197,8 @@ export const DEFAULT_BLOG_FIELDS: BlogFields = {
   secondaryKeyword: '',
   brief: '',
   targetWordCount: 1200,
-  contentGoal: 'Informational'
+  contentGoal: 'Informational',
+  siteUrl: ''
 }
 
 export const DEFAULT_GUEST_FIELDS: GuestFields = {
