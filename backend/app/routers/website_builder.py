@@ -21,14 +21,20 @@ from ..services.genqueue import queue_slot
 router = APIRouter(prefix="/website-builder", tags=["website-builder"])
 
 
-def _space() -> str:
+def _space(requested: str = "") -> str:
+    """The Space to call: the one the screen names, else the one the backend started with.
+
+    The screen sends the id from Settings with every request, so a Space set up a moment ago
+    with the one-click button works without restarting the app.
+    """
     try:
-        return config.require_space(config.WEBSITE_BUILDER_SPACE, "WEBSITE_BUILDER_SPACE", "Website Builder")
+        return config.require_space(requested.strip() or config.WEBSITE_BUILDER_SPACE, "WEBSITE_BUILDER_SPACE",
+                                    "Website Builder")
     except config.NotConfiguredError as err:
         raise HTTPException(
             status_code=400,
-            detail="Website Builder needs its ZeroGPU Space. Deploy resources/website-builder-space to your "
-                   "Hugging Face account and paste its id in Settings → Writer Spaces.",
+            detail="Website Builder needs its ZeroGPU Space. Press “Set it up for me” on the Website Builder "
+                   "screen, or paste a Space id in Settings → Writer Spaces.",
         ) from err
 
 
@@ -49,6 +55,7 @@ class Brief(BaseModel):
 class PlanRequest(Brief):
     brandVoiceId: str = ""
     hfToken: str = ""
+    spaceId: str = ""
 
 
 class SectionPlan(BaseModel):
@@ -75,10 +82,11 @@ class Plan(BaseModel):
 def plan(body: PlanRequest) -> Plan:
     if not body.description.strip():
         raise HTTPException(status_code=400, detail="Describe the business first.")
-    space, token = _space(), _token(body.hfToken)
+    space, token = _space(body.spaceId), _token(body.hfToken)
     voice = brand_voice.load_voice(body.brandVoiceId, compact=True) if body.brandVoiceId else ""
     try:
-        return Plan(**wb.make_plan(space, token, body.model_dump(), voice))
+        brief = body.model_dump(exclude={"hfToken", "spaceId", "brandVoiceId"})
+        return Plan(**wb.make_plan(space, token, brief, voice))
     except wb.WebsiteBuilderError as err:
         raise HTTPException(status_code=502, detail=str(err)) from err
 
@@ -102,6 +110,7 @@ class SectionRequest(BaseModel):
     plan: Plan
     sectionId: str
     hfToken: str = ""
+    spaceId: str = ""
 
 
 class SectionResult(BaseModel):
@@ -114,7 +123,7 @@ class SectionResult(BaseModel):
 
 @router.post("/section", response_model=SectionResult, dependencies=[Depends(queue_slot("space"))])
 def section(body: SectionRequest) -> SectionResult:
-    space, token = _space(), _token(body.hfToken)
+    space, token = _space(body.spaceId), _token(body.hfToken)
     try:
         return SectionResult(**wb.write_section(space, token, body.plan.model_dump(), body.sectionId))
     except wb.WebsiteBuilderError as err:
@@ -128,7 +137,7 @@ class ReviseRequest(SectionRequest):
 
 @router.post("/revise", response_model=SectionResult, dependencies=[Depends(queue_slot("space"))])
 def revise(body: ReviseRequest) -> SectionResult:
-    space, token = _space(), _token(body.hfToken)
+    space, token = _space(body.spaceId), _token(body.hfToken)
     try:
         return SectionResult(**wb.revise_section(space, token, body.plan.model_dump(), body.sectionId, body.html,
                                                  body.instruction))

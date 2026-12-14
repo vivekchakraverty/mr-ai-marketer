@@ -72,6 +72,10 @@
       {
         "from": "../resources/poster-space",
         "to": "poster-space"
+      },
+      {
+        "from": "../resources/website-builder-space",
+        "to": "website-builder-space"
       }
     ],
     "win": {

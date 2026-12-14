@@ -3978,8 +3978,14 @@ async function hfToken(): Promise<string> {
   return (await window.api.settings.getHfToken()) ?? ''
 }
 
+/** Sent with every call, so a Space set up a moment ago works without restarting the app. */
+async function websiteSpaceAuth(): Promise<{ hfToken: string; spaceId: string }> {
+  const settings = await window.api.settings.getAll()
+  return { hfToken: settings.hfToken || (await hfToken()), spaceId: settings.writerSpaces.websiteBuilder }
+}
+
 export async function planWebsite(fields: WebsiteFields): Promise<WebsitePlan> {
-  return postJson('/website-builder/plan', { ...fields, hfToken: await hfToken() })
+  return postJson('/website-builder/plan', { ...fields, ...(await websiteSpaceAuth()) })
 }
 
 export function normalizeWebsitePlan(plan: WebsitePlan): Promise<WebsitePlan> {
@@ -3987,7 +3993,7 @@ export function normalizeWebsitePlan(plan: WebsitePlan): Promise<WebsitePlan> {
 }
 
 export async function writeWebsiteSection(plan: WebsitePlan, sectionId: string): Promise<WebsiteSectionResult> {
-  return postJson('/website-builder/section', { plan, sectionId, hfToken: await hfToken() })
+  return postJson('/website-builder/section', { plan, sectionId, ...(await websiteSpaceAuth()) })
 }
 
 export async function reviseWebsiteSection(
@@ -3996,9 +4002,34 @@ export async function reviseWebsiteSection(
   html: string,
   instruction: string
 ): Promise<WebsiteSectionResult> {
-  return postJson('/website-builder/revise', { plan, sectionId, html, instruction, hfToken: await hfToken() })
+  return postJson('/website-builder/revise', { plan, sectionId, html, instruction, ...(await websiteSpaceAuth()) })
 }
 
 export function saveWebsite(title: string, html: string, css: string, description: string): Promise<WebsiteSaveResult> {
   return postJson('/website-builder/save', { title, html, css, description })
+}
+
+// --- One-click Space deploy ----------------------------------------------------------------
+//
+// Creates one of the app's own Spaces in the user's Hugging Face account from the source
+// shipped with the app, then follows it until it is running.
+
+export type DeployableSpace = 'website-builder'
+
+export interface SpaceDeployStatus {
+  status: 'idle' | 'running' | 'building' | 'ready' | 'error'
+  message: string
+  spaceId: string
+  spaceUrl: string
+  /** Hugging Face's own runtime stage once the code is uploaded, e.g. BUILDING, RUNNING. */
+  stage?: string
+  elapsedSeconds: number
+}
+
+export async function deploySpace(key: DeployableSpace): Promise<SpaceDeployStatus> {
+  return postJson(`/spaces/${key}/deploy`, { hfToken: await hfToken() })
+}
+
+export function getSpaceDeployStatus(key: DeployableSpace, spaceId = ''): Promise<SpaceDeployStatus> {
+  return getJson(`/spaces/${key}/status?spaceId=${encodeURIComponent(spaceId)}`, false)
 }

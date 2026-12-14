@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DeploySpaceButton from '../components/DeploySpaceButton'
 import {
   getLeadgenSchema,
   getModalStatus,
@@ -919,9 +920,20 @@ export default function Settings(): React.JSX.Element {
                       writerSpaces: { ...s.writerSpaces, websiteBuilder: e.target.value }
                     }))
                   }
-                  placeholder="owner/website-builder — deploy resources/website-builder-space"
+                  placeholder="owner/space-name — or let the button below create it"
                   style={textInput}
                 />
+                <div style={{ marginTop: 8 }}>
+                  <DeploySpaceButton
+                    spaceKey="website-builder"
+                    currentSpaceId={settings.writerSpaces.websiteBuilder}
+                    onSpaceId={(id) => {
+                      setSettings((s) => ({ ...s, writerSpaces: { ...s.writerSpaces, websiteBuilder: id } }))
+                      void window.api.settings.setAll({ writerSpaces: { websiteBuilder: id } })
+                    }}
+                    compact
+                  />
+                </div>
               </div>
             </div>
           </Section>

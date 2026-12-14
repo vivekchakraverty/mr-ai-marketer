@@ -14,6 +14,7 @@ import { refreshLibrary } from '../state/actions'
 import { useAppStore } from '../state/store'
 import type { WebsiteFields } from '../state/types'
 import BrandVoiceSelect from '../components/BrandVoiceSelect'
+import DeploySpaceButton from '../components/DeploySpaceButton'
 import WebsiteEditor, { type WebsiteEditorHandle } from '../components/WebsiteEditor'
 import { label, primaryButton, secondaryButtonSmall, select, textInput, textarea } from '../styles/styleKit'
 
@@ -83,14 +84,25 @@ export default function WebsiteBuilder(): React.JSX.Element {
   const [saved, setSaved] = useState<WebsiteSaveResult | null>(null)
   const [newKind, setNewKind] = useState<WebsiteSectionKind>('features')
 
+  // The ZeroGPU Space this runs on, from Settings. null until Settings has been read.
+  const [spaceId, setSpaceId] = useState<string | null>(null)
+  const [spaceReady, setSpaceReady] = useState(false)
+  // True while a one-click deploy is uploading or the Space is still building.
+  const [spaceBusy, setSpaceBusy] = useState(false)
+
   const editor = useRef<WebsiteEditorHandle>(null)
   const alive = useRef(true)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    void window.api.settings.getAll().then((s) => alive.current && setSpaceId(s.writerSpaces.websiteBuilder.trim()))
+    return () => {
       alive.current = false
-    },
-    []
-  )
+    }
+  }, [])
+
+  function rememberSpace(id: string): void {
+    setSpaceId(id)
+    void window.api.settings.setAll({ writerSpaces: { websiteBuilder: id } })
+  }
 
   async function handlePlan(): Promise<void> {
     if (!f.description.trim()) return
@@ -273,6 +285,31 @@ export default function WebsiteBuilder(): React.JSX.Element {
         </div>
       </div>
 
+      {stage === 'brief' && spaceId !== null && (
+        <div style={{ ...card, marginBottom: 16, gap: 10 }}>
+          {!spaceId || !spaceReady ? (
+            <>
+              <div style={{ font: "700 15px 'Quicksand'", color: 'var(--ink)' }}>
+                {spaceId ? 'Your Website Builder Space' : 'First, set up the model (one click)'}
+              </div>
+              <div style={hint}>
+                Website Builder runs on a ZeroGPU Space in your own Hugging Face account, built from the code that
+                ships with this app. Hosting a ZeroGPU Space needs a Hugging Face PRO account; the GPU time comes
+                out of your own daily ZeroGPU quota. The first start downloads the model and takes 5–10 minutes.
+              </div>
+            </>
+          ) : null}
+          <DeploySpaceButton
+            spaceKey="website-builder"
+            currentSpaceId={spaceId}
+            onSpaceId={rememberSpace}
+            onReady={() => setSpaceReady(true)}
+            onStatus={(st) => setSpaceBusy(st === 'running' || st === 'building')}
+            compact={Boolean(spaceId && spaceReady)}
+          />
+        </div>
+      )}
+
       {stage === 'brief' && (
         <div style={card}>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -335,12 +372,23 @@ export default function WebsiteBuilder(): React.JSX.Element {
           />
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <div
-              style={{ ...primaryButton, padding: '11px 26px', display: 'inline-block', opacity: busy ? 0.6 : 1 }}
-              onClick={busy || !f.description.trim() ? undefined : handlePlan}
+              style={{
+                ...primaryButton,
+                padding: '11px 26px',
+                display: 'inline-block',
+                opacity: busy || !spaceId || spaceBusy ? 0.6 : 1
+              }}
+              onClick={busy || !f.description.trim() || !spaceId || spaceBusy ? undefined : handlePlan}
             >
               {busy ? 'Planning…' : 'Plan the page'}
             </div>
-            <div style={hint}>One GPU call. You'll see the outline before anything is written.</div>
+            <div style={hint}>
+              {!spaceId
+                ? 'Set up the model above first.'
+                : spaceBusy
+                  ? 'Waiting for your Space to finish starting…'
+                  : "One GPU call. You'll see the outline before anything is written."}
+            </div>
           </div>
           {error && <div style={errorText}>{error}</div>}
         </div>

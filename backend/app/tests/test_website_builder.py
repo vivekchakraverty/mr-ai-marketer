@@ -174,7 +174,7 @@ def test_generation_refuses_clearly_without_a_space(monkeypatch):
     app = FastAPI()
     app.include_router(router.router)
     res = TestClient(app).post("/website-builder/plan", json={"description": "x", "hfToken": "t"})
-    assert res.status_code == 400 and "Writer Spaces" in res.json()["detail"]
+    assert res.status_code == 400 and "Set it up for me" in res.json()["detail"]
 
 
 def test_an_edited_outline_is_resplit_without_duplicating_parts():

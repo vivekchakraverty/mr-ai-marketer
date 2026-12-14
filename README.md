@@ -276,13 +276,16 @@ Click any section and type what to change to have it rewritten. Saving files the
 your Library and writes a standalone `index.html` you can host on GitHub Pages, Cloudflare
 Pages or a static Hugging Face Space. The model is
 [Qwen2.5-Coder-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct) on a
-**ZeroGPU** Space you deploy from [`resources/website-builder-space`](resources/website-builder-space)
-(hosting one needs a Hugging Face PRO account). Calls carry your token, so they use your own
-ZeroGPU quota. ZeroGPU caps how long one GPU call may run, so the page is never generated in
+**ZeroGPU** Space in your own account, built from
+[`resources/website-builder-space`](resources/website-builder-space). **Set it up for me** on
+the screen creates it in one click: it makes the Space, switches it to ZeroGPU, uploads the
+code shipped with the app, and saves the id once it's running. Hosting a ZeroGPU Space needs
+a Hugging Face PRO account, and your token needs write access. Calls carry your token, so
+they use your own ZeroGPU quota. ZeroGPU caps how long one GPU call may run, so the page is never generated in
 one go: one call plans it, one call writes each section, one call does each rewrite, and long
 lists are split across sections before anything is sent. A section that still runs out of
 time is retried once with a shorter prompt; if that fails too, it becomes a placeholder you
-can rewrite. Set the Space in **Settings → Writer Spaces**.
+can rewrite.
 
 **Hashtag Suggester.** Built into both post composers. Ranks tags on fit to your draft, what's
 trending, and real usage numbers. When it can't get real data it says so rather than guessing.

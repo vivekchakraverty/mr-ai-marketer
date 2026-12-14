@@ -64,6 +64,7 @@ from .routers import (
     video_brief,
     caption_writer,
     website_builder,
+    spaces,
     fbig_topics,
 )
 
@@ -275,6 +276,7 @@ app.include_router(email_writer.router)
 app.include_router(video_brief.router)
 app.include_router(caption_writer.router)
 app.include_router(website_builder.router)
+app.include_router(spaces.router)
 app.include_router(fbig_topics.router)
 app.include_router(guest_post.router)
 app.include_router(tutorial_maker.router)

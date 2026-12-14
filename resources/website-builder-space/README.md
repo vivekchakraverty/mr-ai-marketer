@@ -42,15 +42,27 @@ cannot overrun the slot it asked for:
 `/limits` returns the model, the per-call ceiling and the token cap, so the app can size
 its units to whatever this Space is set to.
 
-## Deploying your own
+## Deploying it
 
-1. Create a new **Gradio** Space with **ZeroGPU** hardware (hosting ZeroGPU Spaces needs a
-   PRO or Team/Enterprise account) and upload the files in this folder.
-2. In the desktop app, open **Settings → Writer Spaces** and paste the Space id
-   (`your-name/website-builder`) into **Website Builder**.
+**From the app (one click).** Open Create → Website Builder and press **Set it up for me**
+(also in Settings → Writer Spaces). The app takes the Hugging Face token you saved in
+Settings and:
 
-The app calls the Space with **your** Hugging Face token, so each call draws on your own
-ZeroGPU quota.
+1. checks the account is PRO, because only PRO accounts can host ZeroGPU Spaces;
+2. creates `<you>/mr-ai-marketer-website-builder` as a public Gradio Space;
+3. switches it to ZeroGPU hardware, on every run, so re-running after upgrading to PRO fixes
+   a Space that was left on CPU;
+4. uploads this folder, the copy that ships inside the app;
+5. follows the build until the Space reports running, and saves its id to Settings.
+
+The token needs **write** access. Pressing the button again re-uploads the code, which is
+also how a Space picks up a newer version of this folder after an app update.
+
+**By hand.** Create a Gradio Space with ZeroGPU hardware, upload these files, and paste its id
+into Settings → Writer Spaces → Website Builder.
+
+The Space holds no secrets. The app calls it with **your** Hugging Face token, so each call
+draws on your own ZeroGPU quota.
 
 ## Variables
 
