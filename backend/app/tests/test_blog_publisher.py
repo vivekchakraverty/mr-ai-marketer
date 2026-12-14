@@ -369,3 +369,23 @@ def test_the_bundled_plugin_zip_is_installable():
 def test_secrets_never_reach_the_database(web):
     make_site()
     assert KEY.encode() not in config.DB_PATH.read_bytes()
+
+
+def test_ftps_certificate_failures_get_the_advice_that_fits():
+    """Found testing against a real FTPS server: every refusal was blamed on the host name."""
+    import ssl
+
+    from app.blogpublisher.transports import certificate_problem
+
+    def refused(code, message):
+        err = ssl.SSLCertVerificationError(1, message)
+        err.verify_code, err.verify_message = code, message
+        return certificate_problem(err, "ftp.example.com")
+
+    assert "does not match ftp.example.com" in refused(62, "Hostname mismatch")
+    assert "does not match ftp.example.com" in refused(64, "IP address mismatch")
+    assert "expired" in refused(10, "certificate has expired")
+    assert "self-signed" in refused(18, "self-signed certificate")
+    assert "self-signed" in refused(20, "unable to get local issuer certificate")
+    other = refused(99, "CA cert does not include key usage extension")
+    assert "key usage" in other and "does not match" not in other

@@ -99,10 +99,7 @@ class FtpTransport(Transport):
             if config["protocol"] == "ftps":
                 self.ftp.prot_p()
         except ssl.SSLCertVerificationError as err:
-            raise PublishError(
-                f"The FTPS server's security certificate does not match {host}. Many hosts issue it for "
-                f"the server's own name; use the FTP host name shown in your hosting panel. ({err.verify_message})"
-            ) from err
+            raise PublishError(certificate_problem(err, host)) from err
         except ftplib.error_perm as err:
             raise PublishError(f"The FTP server refused the sign-in: {err}") from err
         except ftplib.all_errors as err:
@@ -210,6 +207,30 @@ class FtpTransport(Transport):
             self.ftp.quit()
         except ftplib.all_errors:
             self.ftp.close()
+
+
+# OpenSSL's verify codes for the failures a web host's FTPS server is likely to give.
+_CERT_EXPIRED = 10
+_CERT_UNTRUSTED = (18, 19, 20, 21)  # self-signed, or from an authority this computer doesn't know
+_CERT_WRONG_NAME = (62, 64)  # host name, or IP address, not on the certificate
+
+
+def certificate_problem(err: ssl.SSLCertVerificationError, host: str) -> str:
+    """Why the FTPS certificate was refused, with the fix that fits that reason."""
+    code = getattr(err, "verify_code", None)
+    if code in _CERT_WRONG_NAME:
+        return (
+            f"The FTPS server's security certificate does not match {host}. Many hosts issue it for "
+            "the server's own name; use the FTP host name shown in your hosting panel."
+        )
+    if code == _CERT_EXPIRED:
+        return "The FTPS server's security certificate has expired. Ask your host to renew it, then verify the site again."
+    if code in _CERT_UNTRUSTED:
+        return (
+            "The FTPS server's security certificate is not from a recognised authority (it may be self-signed), "
+            "so the app will not send your password to it. Ask your host about it, or connect with SFTP if they offer it."
+        )
+    return f"The FTPS server's security certificate could not be checked ({getattr(err, 'verify_message', err)})."
 
 
 def _mlsd_time(raw: str) -> str | None:
