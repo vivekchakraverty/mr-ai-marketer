@@ -200,11 +200,15 @@ def test_docx_gets_pictures_with_captions_and_alt_text(tmp_path):
 
 
 def test_redraw_swaps_the_figure_in_the_saved_article(tmp_path, monkeypatch, app_db):
+    from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
     from app import config, db
-    from app.main import app
     from app.routers import blog_writer
+
+    # Only this router: app.main pulls in optional dependencies CI doesn't install.
+    app = FastAPI()
+    app.include_router(blog_writer.router)
 
     monkeypatch.setattr(config, "OUTPUTS_DIR", tmp_path)
     run = tmp_path / "blog" / "run1"
@@ -217,7 +221,7 @@ def test_redraw_swaps_the_figure_in_the_saved_article(tmp_path, monkeypatch, app
     monkeypatch.setattr(blog_images, "draw", lambda prompt, style_id, token, client=None: (Image.new("RGB", (64, 36), (9, 9, 9)), "m"))
 
     client = TestClient(app)
-    headers = {"x-mraim-token": config.API_TOKEN} if config.API_TOKEN else {}
+    headers = {}
     r = client.post("/blog-writer/images/redraw", headers=headers, json={
         "url": old_url, "prompt": "a calmer scene", "style": "minimal", "caption": "New caption.",
         "alt": "A calm desk", "keyword": "saas pricing", "libraryId": item["id"], "hfToken": "x",
