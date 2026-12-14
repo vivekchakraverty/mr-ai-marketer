@@ -51,10 +51,13 @@ jobs:
       # need a heavy package are simply skipped here (see test_app_imports), but this one
       # covers a bug where a post that had gone out was reported as a failure — which
       # invites sending it twice — so it is worth the install to have it actually run.
+      # numpy and tldextract are hard imports of app/services/blog_links.py and tranco.py,
+      # which test_blog_links imports directly. The relevance models themselves
+      # (sentence-transformers, torch) are optional there and stay out of this list.
       - name: Install test dependencies
         run: >
           pip install pytest httpx fastapi "pydantic>=2" pillow python-multipart==0.0.32 huggingface_hub==1.22.0
-          modal gradio_client python-docx requests requests-oauthlib atproto yt-dlp==2026.7.4 holidays==0.106 beautifulsoup4==4.15.0 markdown-it-py==4.2.0
+          modal gradio_client python-docx requests requests-oauthlib atproto yt-dlp==2026.7.4 holidays==0.106 beautifulsoup4==4.15.0 markdown-it-py==4.2.0 numpy==2.4.6 tldextract==5.3.1
 
       - name: Run tests
         working-directory: backend
