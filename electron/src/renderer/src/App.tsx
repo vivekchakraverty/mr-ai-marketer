@@ -34,11 +34,12 @@ import TutorialMaker from './routes/TutorialMaker'
 import DocuMaker from './routes/DocuMaker'
 import Distribute from './routes/Distribute'
 import Community from './routes/Community'
+import Security from './routes/Security'
 import Library from './routes/Library'
 import Reader from './routes/Reader'
 import FirstRunSetup from './components/setup/FirstRunSetup'
 
-// Dev-only: launch with DEBUG_ROUTE=research|create|engage|analytics|manage|community|blog|guest|tutorial|docu|social|mastodon|distribute|library|hf-gate|setup
+// Dev-only: launch with DEBUG_ROUTE=research|create|engage|analytics|manage|community|blog|guest|tutorial|docu|social|mastodon|distribute|security|library|hf-gate|setup
 // to jump straight to a screen for visual verification (see main/index.ts).
 function applyDebugRoute(): void {
   const route = window.api?.debugRoute
@@ -64,6 +65,7 @@ function applyDebugRoute(): void {
   else if (route === 'manage') s.goManage()
   else if (route === 'community') s.goCommunity()
   else if (route === 'distribute') s.goDistribute()
+  else if (route === 'security') s.goSecurity()
   else if (route === 'library') s.goLibrary()
 }
 
@@ -83,6 +85,7 @@ function MainContent(): React.JSX.Element {
   if (route === 'manage') return <Manage />
   if (route === 'community') return <Community />
   if (route === 'distribute') return <Distribute />
+  if (route === 'security') return <Security />
   if (route === 'library') return <Library />
   if (route === 'settings') return <SettingsScreen />
   if (route === 'create') {

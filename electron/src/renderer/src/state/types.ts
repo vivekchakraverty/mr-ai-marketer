@@ -8,6 +8,7 @@ export type Route =
   | 'manage'
   | 'community'
   | 'distribute'
+  | 'security'
   | 'library'
   | 'settings'
 export type Tool =

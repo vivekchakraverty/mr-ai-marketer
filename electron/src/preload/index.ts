@@ -4,6 +4,7 @@ import type { AppSettings, SettingsPatch } from '../main/settingsStore'
 import type { DockerRuntimeStatus } from '../main/dockerRuntime'
 import type { UpdateState } from '../main/updater'
 import type { WorkspaceSnapshot } from '../main/workspaces'
+import { sitewardenApi } from './sitewarden'
 
 type DistributionStatus = DockerRuntimeStatus & { activepiecesRunning: boolean }
 type LeadgenStatus = DockerRuntimeStatus & { leadgenRunning: boolean }
@@ -84,6 +85,7 @@ if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI)
     contextBridge.exposeInMainWorld('api', api)
+    contextBridge.exposeInMainWorld('sitewarden', sitewardenApi)
   } catch (error) {
     console.error(error)
   }
@@ -92,4 +94,6 @@ if (process.contextIsolated) {
   window.electron = electronAPI
   // @ts-ignore (define in dts)
   window.api = api
+  // @ts-ignore (define in dts)
+  window.sitewarden = sitewardenApi
 }

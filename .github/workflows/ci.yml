@@ -69,9 +69,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 22, not 20: the website security tests use Node's built-in SQLite (node:sqlite), as
+      # Electron's own Node does.
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: electron/package-lock.json
 
@@ -88,6 +90,10 @@ jobs:
       - name: Calendar date checks
         working-directory: electron
         run: npm run verify:calendar
+
+      - name: Website security tests
+        working-directory: electron
+        run: npm run test:sitewarden
 
   secrets:
     name: Secret scan
