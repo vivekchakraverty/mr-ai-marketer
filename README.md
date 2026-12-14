@@ -270,8 +270,11 @@ server's actual rules and makes you read them before it will write anything.
 real campaigns. It also predicts a click-through rate so you can compare drafts — a
 statistical estimate, always labelled as one.
 
-**Website Builder** *(prototype)*. Describe the business and it plans a landing page, writes
-it section by section, and opens it in a drag-and-drop editor ([GrapesJS](https://grapesjs.com)).
+**Website Builder** *(prototype)*. Pick one of 24 layouts based on usability research (SaaS,
+local business, restaurant, portfolio, course, nonprofit and more) or **Custom**, describe the
+business, and it plans a landing page in that order. A Layout check flags outlines that break
+the research rules ([the research and the layouts](docs/website-builder-layouts.md)). It writes
+the page section by section, and opens it in a drag-and-drop editor ([GrapesJS](https://grapesjs.com)).
 Click any section and type what to change to have it rewritten. Saving files the page in
 your Library and writes a standalone `index.html` you can host on GitHub Pages, Cloudflare
 Pages or a static Hugging Face Space. The model is

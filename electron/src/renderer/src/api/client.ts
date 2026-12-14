@@ -3936,10 +3936,18 @@ export type WebsiteSectionKind =
   | 'cta'
   | 'contact'
   | 'footer'
+  | 'logos'
+  | 'steps'
+  | 'gallery'
+  | 'team'
+  | 'comparison'
+  | 'menu'
 
 export interface WebsiteSectionPlan {
   id: string
   kind: WebsiteSectionKind
+  /** An arrangement from the catalog's variants for this kind, e.g. a hero with a form. */
+  variant: string
   heading: string
   notes: string
   items: string[]
@@ -3956,6 +3964,44 @@ export interface WebsitePlan {
   tone: string
   brief: Record<string, string>
   sections: WebsiteSectionPlan[]
+  layoutId: string
+  warnings: WebsiteLayoutWarning[]
+}
+
+export type EvidenceGrade = 'strong' | 'moderate' | 'practice'
+
+/** Where a section list breaks one of the research rules. Advice, never a blocker. */
+export interface WebsiteLayoutWarning {
+  rule: string
+  message: string
+  evidence: EvidenceGrade
+}
+
+export interface WebsiteLayout {
+  id: string
+  name: string
+  category: string
+  bestFor: string
+  why: string
+  sections: { kind: WebsiteSectionKind; variant: string }[]
+}
+
+export interface WebsiteRule {
+  id: string
+  title: string
+  finding: string
+  evidence: EvidenceGrade
+  sources: { label: string; url: string }[]
+}
+
+export interface WebsiteLayoutCatalog {
+  layouts: WebsiteLayout[]
+  rules: WebsiteRule[]
+  variants: Partial<Record<WebsiteSectionKind, string[]>>
+}
+
+export function getWebsiteLayouts(): Promise<WebsiteLayoutCatalog> {
+  return getJson('/website-builder/layouts')
 }
 
 export interface WebsiteSectionResult {

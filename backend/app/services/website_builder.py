@@ -25,6 +25,8 @@ import re
 import uuid
 from dataclasses import dataclass
 
+from . import website_layouts as layouts
+
 log = logging.getLogger(__name__)
 
 
@@ -47,7 +49,8 @@ class Kind:
 
 KINDS: dict[str, Kind] = {
     "navbar": Kind(450, 0, "a top navigation bar: brand name on the left, 3-5 anchor links, one CTA button"),
-    "hero": Kind(700, 0, "a hero: bold headline, one-sentence subheadline, primary and secondary CTA buttons"),
+    # 850 rather than 700: the form, product and event variants carry more markup than a plain hero.
+    "hero": Kind(850, 0, "a hero: bold headline, one-sentence subheadline, primary and secondary CTA buttons"),
     "features": Kind(900, 4, "a features grid: short intro, then one card per item with an inline SVG icon, title and one sentence"),
     "services": Kind(900, 4, "a services list: one card per service with a title, 1-2 sentences and a small 'Learn more' link"),
     "about": Kind(650, 0, "an about section: two short paragraphs and 3 key figures"),
@@ -58,6 +61,14 @@ KINDS: dict[str, Kind] = {
     "cta": Kind(450, 0, "a call-to-action band: one line of copy and one large button"),
     "contact": Kind(750, 0, "a contact section: short copy and a form with name, email, message and submit button (no action URL)"),
     "footer": Kind(500, 0, "a footer: brand name, 3 short link columns, copyright line"),
+    "logos": Kind(450, 6, "a 'trusted by' strip: a short label and one muted text wordmark per company name"),
+    "steps": Kind(750, 4, "a how-it-works section: numbered steps in a row, each with a number badge, title and one sentence"),
+    "gallery": Kind(700, 6, "a gallery grid: one tinted image placeholder per item with a short caption"),
+    "team": Kind(800, 4, "a team grid: one card per person with initials avatar, name, role and one line"),
+    "comparison": Kind(1000, 6, "a comparison table: one row per item, columns for this business and two "
+                                "alternatives, check/cross icons and short notes"),
+    "menu": Kind(900, 6, "a menu: one row per dish or drink with name, one-line description and price, "
+                         "grouped under small headings"),
 }
 
 # What one call of the Space can promise at its default settings:
@@ -79,7 +90,9 @@ PLAN_SYSTEM = (
 )
 
 
-def plan_prompt(brief: dict, voice: str = "") -> tuple[str, str, int]:
+def plan_prompt(brief: dict, voice: str = "", skeleton: list[dict] | None = None) -> tuple[str, str, int]:
+    """The plan call. With a layout's skeleton the sections are fixed and the model only writes
+    their content; without one (the custom layout) it proposes the sections too."""
     kinds = ", ".join(KINDS)
     lines = [
         f"Business: {brief.get('businessName') or 'unnamed'}",
@@ -97,8 +110,14 @@ def plan_prompt(brief: dict, voice: str = "") -> tuple[str, str, int]:
         '"tone": str (3-6 words), "sections": [{"kind": one of [' + kinds + '], '
         '"heading": str, "notes": str (what this section must say, 1-2 sentences), '
         '"items": [str] (only for list sections: the item titles)}]}\n'
-        "Use 5 to 9 sections. Start with navbar and hero, end with footer. "
-        "Give list sections their real item titles."
+        + (
+            "Use EXACTLY these sections, in this order, one entry each: "
+            + ", ".join(s["kind"] for s in skeleton) + ". "
+            if skeleton else
+            "Use 5 to 9 sections. Start with navbar and hero, end with footer. "
+            "Put testimonials, logos or stats just before pricing, contact or the final call to action. "
+        )
+        + "Give list sections their real item titles."
     )
     return PLAN_SYSTEM, user, 700
 
@@ -140,11 +159,15 @@ def _clean_text(value, limit: int) -> str:
     return " ".join(str(value or "").split())[:limit]
 
 
-def normalize_plan(raw: dict | None, brief: dict) -> dict:
+def normalize_plan(raw: dict | None, brief: dict, skeleton: list[dict] | None = None, layout_id: str = "") -> dict:
     """Make whatever the model returned into a plan every later step can trust.
 
     A missing or unparseable plan is not an error: the brief alone is enough to build the
     default page, which is better than refusing after a GPU call has already been spent.
+
+    With a layout skeleton, the skeleton decides which sections exist and in what order; the
+    model's sections only supply their content, matched by kind. A model that drops or adds
+    sections therefore can't change the layout the user picked.
     """
     raw = raw if isinstance(raw, dict) else {}
     name = _clean_text(raw.get("siteName") or brief.get("businessName") or "Your business", 60)
@@ -164,15 +187,28 @@ def normalize_plan(raw: dict | None, brief: dict) -> dict:
             # outline: fold it into its head so the split below starts from the whole list.
             sections[-1]["items"].extend(items)
             continue
+        variant = str(s.get("variant") or "").strip().lower()
         sections.append({
             "kind": kind,
+            "variant": variant if variant in layouts.VARIANTS.get(kind, {}) else "",
             "heading": _clean_text(s.get("heading"), 100),
             "notes": _clean_text(s.get("notes"), 400),
             "items": items[:16],
             "id": _clean_text(s.get("id"), 40),
         })
+    if skeleton:
+        pool = list(sections)
+        fitted = []
+        for slot in skeleton:
+            match = next((x for x in pool if x["kind"] == slot["kind"]), None)
+            if match:
+                pool.remove(match)
+            base = match or {"kind": slot["kind"], "heading": "", "notes": "", "items": [], "id": ""}
+            fitted.append({**base, "variant": slot.get("variant") or base.get("variant", "")})
+        sections = fitted
     if len(sections) < 3:
-        sections = [{"kind": k, "heading": "", "notes": "", "items": [], "id": ""} for k in DEFAULT_SECTIONS]
+        sections = [{"kind": k, "variant": "", "heading": "", "notes": "", "items": [], "id": ""}
+                    for k in DEFAULT_SECTIONS]
     plan = {
         "siteName": name,
         "tagline": _clean_text(raw.get("tagline"), 140),
@@ -180,8 +216,12 @@ def normalize_plan(raw: dict | None, brief: dict) -> dict:
         "tone": _clean_text(raw.get("tone") or brief.get("style") or "friendly, clear", 60),
         "brief": {k: _clean_text(brief.get(k), 600) for k in ("businessName", "description", "audience", "goal", "style")},
         "sections": sections,
+        "layoutId": _clean_text(layout_id or raw.get("layoutId") or layouts.CUSTOM_ID, 40),
     }
-    return split_sections(plan)
+    plan = split_sections(plan)
+    # Checked on the whole sections, before the split: parts of one list are one section to a reader.
+    plan["warnings"] = layouts.check_layout([s for s in plan["sections"] if not s.get("continued")])
+    return plan
 
 
 def split_sections(plan: dict) -> dict:
@@ -241,8 +281,10 @@ def section_prompt(plan: dict, section: dict, compact: bool = False) -> tuple[st
         "neutrals from 'slate'.",
         f"The page's sections, in order: {', '.join(others)}.",
         "",
-        f"Write {kind.describe}.",
+        f"Write {layouts.variant_description(section['kind'], section.get('variant', '')) or kind.describe}.",
     ]
+    # What the UX research says about this kind of section (website_layouts.RULES).
+    lines += [f"- {g}" for g in layouts.guidance_for(section["kind"])]
     if section.get("heading"):
         lines.append(f"Heading: {section['heading']}")
     if section.get("notes"):
@@ -406,13 +448,14 @@ def complete(space_id: str, hf_token: str, system: str, user: str, max_new_token
     return result
 
 
-def make_plan(space_id: str, hf_token: str, brief: dict, voice: str = "") -> dict:
-    system, user, tokens = plan_prompt(brief, voice)
+def make_plan(space_id: str, hf_token: str, brief: dict, voice: str = "", layout_id: str = "") -> dict:
+    skel = layouts.skeleton(layout_id)
+    system, user, tokens = plan_prompt(brief, voice, skel)
     res = complete(space_id, hf_token, system, user, tokens)
     raw = _extract_json(res.get("text", ""))
     if raw is None:
         log.warning("[website-builder] plan was not JSON (%s); using the default outline", res.get("finish_reason"))
-    return normalize_plan(raw, brief)
+    return normalize_plan(raw, brief, skel, layout_id if skel else layouts.CUSTOM_ID)
 
 
 def find_section(plan: dict, section_id: str) -> dict:

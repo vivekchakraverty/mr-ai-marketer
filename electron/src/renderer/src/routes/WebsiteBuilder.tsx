@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  getWebsiteLayouts,
   normalizeWebsitePlan,
   planWebsite,
   reviseWebsiteSection,
   saveWebsite,
   writeWebsiteSection,
+  type WebsiteLayoutCatalog,
   type WebsitePlan,
   type WebsiteSaveResult,
   type WebsiteSectionKind,
@@ -15,6 +17,7 @@ import { useAppStore } from '../state/store'
 import type { WebsiteFields } from '../state/types'
 import BrandVoiceSelect from '../components/BrandVoiceSelect'
 import DeploySpaceButton from '../components/DeploySpaceButton'
+import LayoutPicker, { CUSTOM_LAYOUT, EvidenceBadge } from '../components/LayoutPicker'
 import WebsiteEditor, { type WebsiteEditorHandle } from '../components/WebsiteEditor'
 import { label, primaryButton, secondaryButtonSmall, select, textInput, textarea } from '../styles/styleKit'
 
@@ -30,11 +33,54 @@ const KIND_NAMES: Record<WebsiteSectionKind, string> = {
   faq: 'FAQ',
   cta: 'Call to action',
   contact: 'Contact form',
-  footer: 'Footer'
+  footer: 'Footer',
+  logos: 'Client logos',
+  steps: 'How it works',
+  gallery: 'Gallery',
+  team: 'Team',
+  comparison: 'Comparison table',
+  menu: 'Menu'
+}
+
+// How each section variant reads in the outline's style picker. "kind:variant" entries win
+// where one variant name means different things in different sections.
+const VARIANT_NAMES: Record<string, string> = {
+  'contact:form': 'Message form',
+  'hero:form': 'With a lead form',
+  split: 'Text left, visual right',
+  centered: 'Centered',
+  form: 'With a lead form',
+  app: 'App store buttons',
+  product: 'Product with price',
+  event: 'Event with date',
+  waitlist: 'Email sign-up',
+  local: 'Local business (call + quote)',
+  grid: 'Card grid',
+  aligned: 'Aligned rows',
+  checklist: 'Checklist',
+  cards: 'Cards',
+  single: 'Single',
+  booking: 'Booking request',
+  visit: 'Address and hours',
+  band: 'Button band',
+  email: 'Email sign-up'
 }
 
 // Kinds whose `items` are a list the model writes one card per entry for.
-const LIST_KINDS: WebsiteSectionKind[] = ['features', 'services', 'stats', 'testimonials', 'pricing', 'faq']
+const LIST_KINDS: WebsiteSectionKind[] = [
+  'features',
+  'services',
+  'stats',
+  'testimonials',
+  'pricing',
+  'faq',
+  'logos',
+  'steps',
+  'gallery',
+  'team',
+  'comparison',
+  'menu'
+]
 
 type Stage = 'brief' | 'plan' | 'build'
 
@@ -90,14 +136,34 @@ export default function WebsiteBuilder(): React.JSX.Element {
   // True while a one-click deploy is uploading or the Space is still building.
   const [spaceBusy, setSpaceBusy] = useState(false)
 
+  const [catalog, setCatalog] = useState<WebsiteLayoutCatalog | null>(null)
+
   const editor = useRef<WebsiteEditorHandle>(null)
   const alive = useRef(true)
   useEffect(() => {
     void window.api.settings.getAll().then((s) => alive.current && setSpaceId(s.writerSpaces.websiteBuilder.trim()))
+    void getWebsiteLayouts()
+      .then((c) => alive.current && setCatalog(c))
+      .catch(() => {})
     return () => {
       alive.current = false
     }
   }, [])
+
+  // Re-check the outline against the research rules whenever its shape changes — which
+  // sections, in what order, in which style. Only the warnings are taken from the answer, so
+  // typing in a heading never round-trips. This is what makes the custom layout safe to build.
+  const shape = plan?.sections.map((x) => `${x.kind}:${x.variant}:${x.continued ? 1 : 0}`).join('|') ?? ''
+  useEffect(() => {
+    if (!plan || stage !== 'plan') return
+    const t = setTimeout(() => {
+      void normalizeWebsitePlan(plan)
+        .then((checked) => alive.current && setPlan((p) => (p ? { ...p, warnings: checked.warnings } : p)))
+        .catch(() => {})
+    }, 350)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape, stage])
 
   function rememberSpace(id: string): void {
     setSpaceId(id)
@@ -147,6 +213,7 @@ export default function WebsiteBuilder(): React.JSX.Element {
               {
                 id: `new-${Date.now()}`,
                 kind: newKind,
+                variant: '',
                 heading: '',
                 notes: '',
                 items: [],
@@ -365,6 +432,14 @@ export default function WebsiteBuilder(): React.JSX.Element {
               />
             </div>
           </div>
+          <div>
+            <label style={label}>Layout</label>
+            {catalog ? (
+              <LayoutPicker catalog={catalog} value={f.layoutId} onChange={(id) => setField('layoutId', id)} />
+            ) : (
+              <div style={hint}>Loading layouts…</div>
+            )}
+          </div>
           <BrandVoiceSelect
             value={f.brandVoiceId}
             onChange={(id) => setField('brandVoiceId', id as WebsiteFields['brandVoiceId'])}
@@ -380,7 +455,7 @@ export default function WebsiteBuilder(): React.JSX.Element {
               }}
               onClick={busy || !f.description.trim() || !spaceId || spaceBusy ? undefined : handlePlan}
             >
-              {busy ? 'Planning…' : 'Plan the page'}
+              {busy ? 'Planning…' : f.layoutId === CUSTOM_LAYOUT ? 'Propose sections' : 'Plan the page'}
             </div>
             <div style={hint}>
               {!spaceId
@@ -421,6 +496,34 @@ export default function WebsiteBuilder(): React.JSX.Element {
             </div>
           </div>
 
+          <div
+            style={{
+              border: '2px solid var(--border-tint-2)',
+              borderRadius: 14,
+              padding: 12,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8
+            }}
+          >
+            <div style={{ font: "700 13px 'Quicksand'", color: 'var(--ink)' }}>
+              Layout check
+              {plan.layoutId === CUSTOM_LAYOUT ? ' (custom layout)' : ''}
+            </div>
+            {plan.warnings.length === 0 ? (
+              <div style={{ ...hint, color: '#2f7a4f' }}>
+                This order follows every layout rule from the UX research. Edit freely; it re-checks as you go.
+              </div>
+            ) : (
+              plan.warnings.map((w, i) => (
+                <div key={`${w.rule}-${i}`} style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                  <EvidenceBadge grade={w.evidence} />
+                  <div style={{ font: "600 12.5px 'Quicksand'", color: 'var(--ink-body)', flex: 1 }}>{w.message}</div>
+                </div>
+              ))
+            )}
+          </div>
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {plan.sections.map((s, i) => (
               <div
@@ -438,6 +541,21 @@ export default function WebsiteBuilder(): React.JSX.Element {
                   <div style={{ font: "700 13px 'Quicksand'", color: 'var(--ink)', flex: 1 }}>
                     {i + 1}. {sectionLabel(s)}
                   </div>
+                  {!s.continued && (catalog?.variants[s.kind]?.length ?? 0) > 0 && (
+                    <select
+                      value={s.variant}
+                      onChange={(e) => updateSection(s.id, { variant: e.target.value })}
+                      style={{ ...select, width: 210, padding: '6px 10px' }}
+                      aria-label="Section style"
+                    >
+                      <option value="">Default style</option>
+                      {catalog?.variants[s.kind]?.map((v) => (
+                        <option key={v} value={v}>
+                          {VARIANT_NAMES[`${s.kind}:${v}`] ?? VARIANT_NAMES[v] ?? v}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <div style={secondaryButtonSmall} onClick={() => moveSection(i, -1)}>
                     ↑
                   </div>
@@ -500,6 +618,7 @@ export default function WebsiteBuilder(): React.JSX.Element {
               Add section
             </div>
           </div>
+
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <div

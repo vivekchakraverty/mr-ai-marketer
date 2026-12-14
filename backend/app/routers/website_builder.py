@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from .. import config, db
 from ..services import brand_voice
 from ..services import website_builder as wb
+from ..services import website_layouts
 from ..services.genqueue import queue_slot
 
 router = APIRouter(prefix="/website-builder", tags=["website-builder"])
@@ -53,6 +54,8 @@ class Brief(BaseModel):
 
 
 class PlanRequest(Brief):
+    #: A preset from /layouts, or "custom" to let the model propose the sections.
+    layoutId: str = "custom"
     brandVoiceId: str = ""
     hfToken: str = ""
     spaceId: str = ""
@@ -61,6 +64,7 @@ class PlanRequest(Brief):
 class SectionPlan(BaseModel):
     id: str
     kind: str
+    variant: str = ""
     heading: str = ""
     notes: str = ""
     items: list[str] = Field(default_factory=list)
@@ -76,6 +80,15 @@ class Plan(BaseModel):
     tone: str = ""
     brief: dict = Field(default_factory=dict)
     sections: list[SectionPlan]
+    layoutId: str = "custom"
+    #: What the section list would cost against the UX research rules; see website_layouts.
+    warnings: list[dict] = Field(default_factory=list)
+
+
+@router.get("/layouts")
+def layouts() -> dict:
+    """The 24 layouts, the section variants, and the research rules behind them."""
+    return website_layouts.catalog()
 
 
 @router.post("/plan", response_model=Plan, dependencies=[Depends(queue_slot("space"))])
@@ -85,8 +98,8 @@ def plan(body: PlanRequest) -> Plan:
     space, token = _space(body.spaceId), _token(body.hfToken)
     voice = brand_voice.load_voice(body.brandVoiceId, compact=True) if body.brandVoiceId else ""
     try:
-        brief = body.model_dump(exclude={"hfToken", "spaceId", "brandVoiceId"})
-        return Plan(**wb.make_plan(space, token, brief, voice))
+        brief = body.model_dump(exclude={"hfToken", "spaceId", "brandVoiceId", "layoutId"})
+        return Plan(**wb.make_plan(space, token, brief, voice, body.layoutId))
     except wb.WebsiteBuilderError as err:
         raise HTTPException(status_code=502, detail=str(err)) from err
 
@@ -100,7 +113,8 @@ def normalize(body: ReplanRequest) -> Plan:
     """Re-check a plan the user edited (added, removed, reordered sections). No GPU.
 
     Re-runs the split, so a list the user lengthened past one call's worth is broken up
-    again before anything is generated from it.
+    again before anything is generated from it, and re-checks the order against the UX
+    research rules — this is what checks a custom layout as the user builds it.
     """
     p = body.plan.model_dump()
     return Plan(**wb.normalize_plan(p, p.get("brief") or {}))

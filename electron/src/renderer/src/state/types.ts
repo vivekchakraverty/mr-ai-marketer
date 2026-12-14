@@ -127,6 +127,8 @@ export interface WebsiteFields {
   goal: string
   style: string
   brandVoiceId: string
+  /** A preset from the layout catalog, or 'custom' to have the sections proposed and edit freely. */
+  layoutId: string
 }
 
 export interface VideoFields {
@@ -260,7 +262,8 @@ export const DEFAULT_WEBSITE_FIELDS: WebsiteFields = {
   audience: '',
   goal: '',
   style: 'clean, modern, friendly',
-  brandVoiceId: ''
+  brandVoiceId: '',
+  layoutId: 'company'
 }
 
 export const DEFAULT_CAPTION_FIELDS: CaptionFields = {
