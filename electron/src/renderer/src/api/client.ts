@@ -670,7 +670,64 @@ export interface GenerateBlogResponse {
   links: BlogLink[]
   /** Why fewer links than the budget were added, which model scored them, etc. */
   linkNotes: string[]
+  /** AI pictures placed in the article, each with its caption and alt text. */
+  illustrations: BlogIllustration[]
+  /** Why fewer pictures than asked for were made, and similar. */
+  imageNotes: string[]
   wordCount: number
+}
+
+/** A picture drawn for the article on Hugging Face with the user's own token. */
+export interface BlogIllustration {
+  url: string
+  /** The section it sits under; "" for the opening. */
+  heading: string
+  prompt: string
+  caption: string
+  /** Names the primary keyword where it can. */
+  alt: string
+  style: string
+  model: string
+}
+
+export interface ImageStyle {
+  id: string
+  label: string
+  hint: string
+}
+
+export interface BlogImageOptions {
+  /** "" for no pictures. */
+  imageStyle: string
+  imageCount: number
+}
+
+export function listImageStyles(): Promise<ImageStyle[]> {
+  return getJson('/blog-writer/image-styles')
+}
+
+export interface RedrawBlogImageRequest {
+  url: string
+  prompt: string
+  style: string
+  caption: string
+  alt: string
+  keyword: string
+  libraryId: string
+}
+
+export interface RedrawBlogImageResponse {
+  image: BlogIllustration
+  /** The saved article with the new figure in place; null when it couldn't be updated. */
+  markdown: string | null
+  note: string
+}
+
+/** Draws one picture again (new prompt, style, caption or alt text) and swaps it into the
+ *  saved article and its Word file. */
+export async function redrawBlogImage(req: RedrawBlogImageRequest): Promise<RedrawBlogImageResponse> {
+  const hfToken = (await window.api.settings.getHfToken()) ?? ''
+  return postJson('/blog-writer/images/redraw', { ...req, hfToken })
 }
 
 /**
@@ -690,9 +747,13 @@ export function listBrandVoices(): Promise<BrandVoice[]> {
   return getJson('/brand-forge/voices')
 }
 
-export async function generateBlog(fields: BlogFields, brandVoiceId = ''): Promise<GenerateBlogResponse> {
+export async function generateBlog(
+  fields: BlogFields,
+  brandVoiceId = '',
+  images: BlogImageOptions = { imageStyle: '', imageCount: 3 }
+): Promise<GenerateBlogResponse> {
   const hfToken = (await window.api.settings.getHfToken()) ?? ''
-  return postJson('/blog-writer/generate', { ...fields, brandVoiceId, hfToken })
+  return postJson('/blog-writer/generate', { ...fields, ...images, brandVoiceId, hfToken })
 }
 
 // Email Writer runs the user's fine-tuned marketing-email model on a free HF CPU Space,

@@ -1,17 +1,24 @@
 from __future__ import annotations
 
+import re
 import shutil
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
-
-from ..services import blog_links, brand_voice, docx_links, tranco
-from ..services.genqueue import queue_slot
 from gradio_client import Client
 from pydantic import BaseModel
 
 from .. import config, db
+from ..services import (
+    blog_images,
+    blog_links,
+    brand_voice,
+    docx_images,
+    docx_links,
+    tranco,
+)
+from ..services.genqueue import queue_slot
 
 router = APIRouter(prefix="/blog-writer", tags=["blog-writer"])
 
@@ -44,12 +51,25 @@ class GenerateBlogRequest(BaseModel):
     # The user's own site, for internal links (sitemap / WordPress API / RSS). Optional.
     siteUrl: str = ""
     addLinks: bool = True
+    # A style id from /blog-writer/image-styles, or "" for no illustrations of our own.
+    imageStyle: str = ""
+    imageCount: int = 3
     hfToken: str = ""
 
 
 class BlogImage(BaseModel):
     url: str
     caption: str | None = None
+
+
+class BlogIllustration(BaseModel):
+    url: str
+    heading: str
+    prompt: str
+    caption: str
+    alt: str
+    style: str
+    model: str
 
 
 class BlogLink(BaseModel):
@@ -72,6 +92,8 @@ class GenerateBlogResponse(BaseModel):
     links: list[BlogLink] = []
     linkNotes: list[str] = []
     wordCount: int = 0
+    illustrations: list[BlogIllustration] = []
+    imageNotes: list[str] = []
 
 
 def _outputs_url(path: Path) -> str:
@@ -102,7 +124,7 @@ def generate_blog(body: GenerateBlogRequest) -> GenerateBlogResponse:
             hf_token=body.hfToken,
             api_name="/generate",
         )
-    except Exception as err:  # noqa: BLE001 — surface Space/network failures as a clean API error
+    except Exception as err:
         raise HTTPException(status_code=502, detail=f"Blog generation failed: {err}") from err
 
     if isinstance(progress, str) and progress.lower().startswith(("error", "please")):
@@ -164,6 +186,33 @@ def generate_blog(body: GenerateBlogRequest) -> GenerateBlogResponse:
             except Exception as err:  # noqa: BLE001
                 notes.append(f"Couldn't add links to the .docx: {err}")
 
+    illustrations: list[BlogIllustration] = []
+    image_notes: list[str] = []
+    if body.imageStyle and markdown.strip():
+        try:
+            drawn = blog_images.illustrate(
+                markdown,
+                topic=body.topic,
+                keyword=body.primaryKeyword or body.topic,
+                style_id=body.imageStyle,
+                count=max(1, min(body.imageCount, blog_images.MAX_IMAGES)),
+                hf_token=body.hfToken,
+                folder=run_dir,
+                url_for=_outputs_url,
+            )
+            markdown = drawn.markdown
+            illustrations = [BlogIllustration(**{k: v for k, v in vars(i).items() if k != "path"}) for i in drawn.images]
+            image_notes = drawn.notes
+            if docx_path and drawn.images:
+                try:
+                    docx_images.add_images(docx_path, [vars(i) for i in drawn.images])
+                except Exception as err:  # noqa: BLE001 — the article and pictures are already made
+                    image_notes.append(f"The pictures are in the article but not the .docx: {err}")
+        except blog_images.ImageError as err:
+            image_notes.append(str(err))
+        except Exception as err:  # noqa: BLE001 — pictures are an extra; never lose the article over them
+            image_notes.append(f"Pictures were skipped: {err}")
+
     item = db.add_item(tool="Blog", title=body.topic, subtitle="Blog article", content=markdown, output_path=docx_path)
     return GenerateBlogResponse(
         title=body.topic,
@@ -175,4 +224,90 @@ def generate_blog(body: GenerateBlogRequest) -> GenerateBlogResponse:
         links=links,
         linkNotes=notes,
         wordCount=word_count,
+        illustrations=illustrations,
+        imageNotes=image_notes,
     )
+
+
+class ImageStyleOut(BaseModel):
+    id: str
+    label: str
+    hint: str
+
+
+@router.get("/image-styles", response_model=list[ImageStyleOut])
+def image_styles() -> list[ImageStyleOut]:
+    return [ImageStyleOut(id=s.id, label=s.label, hint=s.hint) for s in blog_images.STYLES]
+
+
+class RedrawRequest(BaseModel):
+    url: str
+    prompt: str
+    style: str
+    caption: str = ""
+    alt: str = ""
+    keyword: str = ""
+    libraryId: str = ""
+    hfToken: str = ""
+
+
+class RedrawResponse(BaseModel):
+    image: BlogIllustration
+    markdown: str | None = None
+    note: str = ""
+
+
+@router.post("/images/redraw", response_model=RedrawResponse, dependencies=[Depends(queue_slot("image"))])
+def redraw_image(body: RedrawRequest) -> RedrawResponse:
+    """Draw one picture again, in the same or another style, with an edited caption or alt
+    text. The article saved in the Library and its .docx are updated to match."""
+    from ..services.share_links import path_from_outputs_url
+
+    old = path_from_outputs_url(body.url)
+    blog_root = (config.OUTPUTS_DIR / "blog").resolve()
+    if old is None or blog_root not in old.parents:
+        raise HTTPException(status_code=404, detail="That picture is no longer on this computer.")
+    if not body.prompt.strip():
+        raise HTTPException(status_code=400, detail="Describe what to draw.")
+    try:
+        blog_images.style(body.style)
+        image, model = blog_images.draw(body.prompt, body.style, body.hfToken)
+    except blog_images.ImageError as err:
+        raise HTTPException(status_code=400 if "Unknown image style" in str(err) else 502, detail=str(err)) from err
+
+    # A new name rather than overwriting: the renderer caches what it fetched by URL.
+    stem = re.sub(r"-r\d+$", "", old.stem)
+    n = 2
+    while (old.parent / f"{stem}-r{n}.jpg").exists():
+        n += 1
+    new = blog_images.save(image, old.parent, f"{stem}-r{n}.jpg")
+    new_url = _outputs_url(new)
+    caption = blog_images._trim(body.caption, blog_images.CAPTION_LIMIT) if body.caption.strip() else ""
+    alt = blog_images.alt_with_keyword(body.alt, body.keyword)
+    note = ""
+    markdown = None
+    item = db.get_item(body.libraryId) if body.libraryId else None
+    if item:
+        markdown = _swap_figure(item.get("content") or "", body.url, new_url, alt, caption)
+        db.update_item(item["id"], content=markdown)
+        docx = item.get("output_path") or ""
+        if docx.endswith(".docx") and Path(docx).is_file():
+            try:
+                if not docx_images.replace_image(docx, old.read_bytes(), str(new), alt=alt, caption=caption):
+                    note = "The .docx doesn't have this picture, so it was left as it was."
+            except Exception as err:  # noqa: BLE001
+                note = f"The .docx couldn't be updated: {err}"
+    return RedrawResponse(
+        image=BlogIllustration(
+            url=new_url, heading="", prompt=body.prompt.strip(), caption=caption, alt=alt, style=body.style, model=model
+        ),
+        markdown=markdown,
+        note=note,
+    )
+
+
+def _swap_figure(markdown: str, old_url: str, new_url: str, alt: str, caption: str) -> str:
+    """Point the article's figure for `old_url` at the new picture, with its new words."""
+    pattern = re.compile(r'!\[[^\]]*\]\(' + re.escape(old_url) + r'(?:\s+"(?:[^"\\]|\\.)*")?\)(\n\*[^\n]*\*)?')
+    replacement = blog_images.figure_markdown(new_url, alt, caption) if caption else f"![{alt}]({new_url})"
+    return pattern.sub(lambda _m: replacement, markdown, count=1)

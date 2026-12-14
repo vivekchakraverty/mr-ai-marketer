@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
-import { generateBlog, type GenerateBlogResponse } from '../api/client'
+import {
+  generateBlog,
+  listImageStyles,
+  redrawBlogImage,
+  type BlogIllustration,
+  type GenerateBlogResponse,
+  type ImageStyle
+} from '../api/client'
 import BackendImage from '../components/BackendImage'
 import BrandVoiceSelect from '../components/BrandVoiceSelect'
 import { refreshLibrary } from '../state/actions'
@@ -9,7 +16,17 @@ import SegmentedControl from '../components/SegmentedControl'
 import MarkdownPanel from '../components/MarkdownPanel'
 import ScreenBackdrop from '../components/ScreenBackdrop'
 import SendToDistributionModal from '../components/SendToDistributionModal'
-import { label, paperCard, pill, primaryButton, primaryButtonSmall, secondaryButtonSmall, textInput, textarea } from '../styles/styleKit'
+import {
+  label,
+  paperCard,
+  pill,
+  primaryButton,
+  primaryButtonSmall,
+  secondaryButtonSmall,
+  select,
+  textInput,
+  textarea
+} from '../styles/styleKit'
 import SaveButton from '../components/SaveButton'
 
 export default function BlogWriter(): React.JSX.Element {
@@ -24,6 +41,25 @@ export default function BlogWriter(): React.JSX.Element {
   const [error, setError] = useState('')
   const [showSend, setShowSend] = useState(false)
   const [brandVoiceId, setBrandVoiceId] = useState('')
+  const [styles, setStyles] = useState<ImageStyle[]>([])
+  // Pictures are opt-in and remembered: they cost Hugging Face credits on the user's token.
+  const [imageStyle, setImageStyleState] = useState(() => localStorage.getItem('blogWriter.imageStyle') ?? '')
+  const [imageCount, setImageCountState] = useState(() => Number(localStorage.getItem('blogWriter.imageCount')) || 3)
+
+  useEffect(() => {
+    listImageStyles()
+      .then(setStyles)
+      .catch(() => setStyles([]))
+  }, [])
+  function setImageStyle(value: string): void {
+    setImageStyleState(value)
+    localStorage.setItem('blogWriter.imageStyle', value)
+  }
+  function setImageCount(value: number): void {
+    setImageCountState(value)
+    localStorage.setItem('blogWriter.imageCount', String(value))
+  }
+  const styleHint = styles.find((st) => st.id === imageStyle)?.hint
 
   // The website rarely changes between articles, so remember it on this machine.
   useEffect(() => {
@@ -47,7 +83,7 @@ export default function BlogWriter(): React.JSX.Element {
     setLoading(true)
     setError('')
     try {
-      const res = await generateBlog(fields, brandVoiceId)
+      const res = await generateBlog(fields, brandVoiceId, { imageStyle, imageCount })
       setResult(res)
       void refreshLibrary()
     } catch (err) {
@@ -138,6 +174,37 @@ export default function BlogWriter(): React.JSX.Element {
             hint="The article will be written in this brand's voice."
           />
           <div>
+            <label style={label}>Pictures</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <select value={imageStyle} onChange={(e) => setImageStyle(e.target.value)} style={{ ...select, flex: 1 }}>
+                <option value="">None</option>
+                {styles.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={imageCount}
+                onChange={(e) => setImageCount(Number(e.target.value))}
+                disabled={!imageStyle}
+                style={{ ...select, width: 70, opacity: imageStyle ? 1 : 0.5 }}
+                aria-label="How many pictures"
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div style={{ font: "600 11.5px/1.45 'Quicksand'", color: 'var(--ink-muted)', marginTop: 5 }}>
+              {imageStyle
+                ? `${styleHint ? styleHint + '. ' : ''}Drawn with free Hugging Face models on your token, each with a caption and alt text that names the primary keyword.`
+                : 'Optional AI pictures for the article, in one of 12 styles.'}
+            </div>
+          </div>
+          <div>
             <label style={label}>Target word count</label>
             <input
               type="number"
@@ -155,7 +222,8 @@ export default function BlogWriter(): React.JSX.Element {
           </div>
           {loading && (
             <div style={{ font: "600 12px/1.5 'Quicksand'", color: 'var(--ink-muted)' }}>
-              Researching the web, writing, and generating illustrations — this can take a few minutes.
+              Researching the web, writing, adding links{imageStyle ? ' and drawing pictures' : ''} — this can take a few
+              minutes.
             </div>
           )}
           {error && <div style={{ font: "700 12.5px 'Quicksand'", color: '#a34a3a' }}>{error}</div>}
@@ -198,6 +266,14 @@ export default function BlogWriter(): React.JSX.Element {
                 <h1 style={{ font: "700 32px/1.25 'Kalam'", color: 'var(--ink)', margin: '12px 0 0' }}>{result.title}</h1>
                 <MarkdownPanel markdown={result.markdown} />
                 {(result.links.length > 0 || result.linkNotes.length > 0) && <LinksPanel result={result} />}
+                {((result.illustrations ?? []).length > 0 || (result.imageNotes ?? []).length > 0) && (
+                  <IllustrationsPanel
+                    result={result}
+                    styles={styles}
+                    keyword={fields.primaryKeyword.trim() || fields.topic.trim()}
+                    onChange={setResult}
+                  />
+                )}
                 {result.images.length > 0 && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12, marginTop: 24 }}>
                     {result.images.map((img, i) => (
@@ -259,6 +335,134 @@ function LinksPanel({ result }: { result: GenerateBlogResponse }): React.JSX.Ele
           {n}
         </div>
       ))}
+    </div>
+  )
+}
+
+function IllustrationsPanel({
+  result,
+  styles,
+  keyword,
+  onChange
+}: {
+  result: GenerateBlogResponse
+  styles: ImageStyle[]
+  keyword: string
+  onChange: (next: GenerateBlogResponse) => void
+}): React.JSX.Element {
+  const pictures = result.illustrations ?? []
+  return (
+    <div style={{ marginTop: 26, paddingTop: 18, borderTop: '2px dashed var(--border-paper)' }}>
+      <div style={{ font: "700 11.5px 'Quicksand'", letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--ink-placeholder)' }}>
+        Pictures · {pictures.length}
+      </div>
+      {pictures.map((pic, i) => (
+        <IllustrationCard
+          key={pic.url}
+          picture={pic}
+          styles={styles}
+          keyword={keyword}
+          libraryId={result.libraryId}
+          onRedrawn={(image, markdown) => {
+            const illustrations = pictures.map((p, j) => (j === i ? { ...image, heading: p.heading } : p))
+            onChange({ ...result, illustrations, markdown: markdown ?? result.markdown })
+          }}
+        />
+      ))}
+      {(result.imageNotes ?? []).map((n) => (
+        <div key={n} style={{ font: "600 12px/1.5 'Quicksand'", color: 'var(--ink-faint)', marginTop: 6 }}>
+          {n}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function IllustrationCard({
+  picture,
+  styles,
+  keyword,
+  libraryId,
+  onRedrawn
+}: {
+  picture: BlogIllustration
+  styles: ImageStyle[]
+  keyword: string
+  libraryId: string
+  onRedrawn: (image: BlogIllustration, markdown: string | null) => void
+}): React.JSX.Element {
+  const [prompt, setPrompt] = useState(picture.prompt)
+  const [style, setStyle] = useState(picture.style)
+  const [caption, setCaption] = useState(picture.caption)
+  const [alt, setAlt] = useState(picture.alt)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const small = { font: "600 11.5px/1.45 'Quicksand'", color: 'var(--ink-muted)', marginTop: 4 }
+  const hasKeyword = !keyword || alt.toLowerCase().includes(keyword.toLowerCase())
+
+  async function redraw(): Promise<void> {
+    setBusy(true)
+    setMessage('')
+    try {
+      const res = await redrawBlogImage({ url: picture.url, prompt, style, caption, alt, keyword, libraryId })
+      setAlt(res.image.alt)
+      setCaption(res.image.caption)
+      onRedrawn(res.image, res.markdown)
+      setMessage(res.note || 'Redrawn and saved to the article.')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', gap: 16, marginTop: 14, alignItems: 'flex-start' }}>
+      <div style={{ width: 220, flexShrink: 0 }}>
+        <BackendImage
+          url={picture.url}
+          alt={alt}
+          style={{ width: '100%', borderRadius: 12, border: '2px solid var(--border-paper)', display: 'block' }}
+        />
+        <div style={small}>
+          {picture.heading ? `Under “${picture.heading}”` : 'After the opening'}
+          {picture.model ? ` · ${picture.model.split('/').pop()}` : ''}
+        </div>
+      </div>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div>
+          <label style={label}>Caption</label>
+          <input value={caption} onChange={(e) => setCaption(e.target.value)} style={textInput} />
+        </div>
+        <div>
+          <label style={label}>Alt text</label>
+          <input value={alt} onChange={(e) => setAlt(e.target.value)} style={textInput} />
+          <div style={small}>
+            {alt.length}/125 characters
+            {hasKeyword ? ' · names the keyword' : ' · the keyword will be added when you redraw'}
+          </div>
+        </div>
+        <div>
+          <label style={label}>What to draw</label>
+          <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} style={textarea} />
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <select value={style} onChange={(e) => setStyle(e.target.value)} style={{ ...select, flex: 1 }}>
+            {styles.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.label}
+              </option>
+            ))}
+          </select>
+          <div
+            style={{ ...secondaryButtonSmall, opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap' }}
+            onClick={busy ? undefined : () => void redraw()}
+          >
+            {busy ? 'Drawing…' : 'Redraw & save'}
+          </div>
+        </div>
+        {message && <div style={small}>{message}</div>}
+      </div>
     </div>
   )
 }
