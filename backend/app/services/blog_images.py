@@ -229,11 +229,13 @@ For each numbered section you get, write one picture that fits it, as JSON:
 {"images": [{"n": 1, "prompt": "...", "caption": "...", "alt": "..."}]}
 
 prompt: what to draw, 20 to 45 words. A concrete scene or object with a clear subject,
-setting and mood. Never ask for text, words, labels, charts with numbers, logos or brand
-names, or real people's faces. Do not name an art style; that is added separately.
+setting and mood. Never ask for text, words, labels, signs, anything "labeled" or
+"written", charts with numbers, logos or brand names, or real people's faces. Do not name
+an art style; that is added separately.
 caption: one sentence shown under the picture, at most 20 words, that ties it to the
-section. Not a description of the picture.
-alt: what the picture shows, for someone who cannot see it, at most 120 characters. Use the
+section. Not a description of the picture. Do not repeat the keyword in captions; the alt
+text carries it.
+alt: what the picture shows, for someone who cannot see it, at most 90 characters. Use the
 keyword once if it fits what is shown naturally; never stuff it in. No "image of".
 Reply with the JSON only."""
 
@@ -322,8 +324,27 @@ def plan(markdown: str, *, topic: str, keyword: str, count: int, hf_token: str, 
 # --- Drawing ---------------------------------------------------------------------------------
 
 
+# Image models draw any words a prompt names as lettering, whatever "no text" says, so a
+# clause that asks for writing, or names ideas as things ("markers like time saved"), goes.
+_TEXTY = re.compile(
+    r"\b(label(?:l?ed|s)?|written|writing|inscri\w*|reading|saying|says|words?|text|letter(?:ing|s)?|"
+    r"signs?|captions?|titled|headline|slogan|numbers?|percent\w*)\b|[\"“”‘’]",
+    re.IGNORECASE,
+)
+
+
+def scrub(prompt: str) -> str:
+    """The prompt without the clauses that would put lettering in the picture."""
+    # "markers like time saved", "such as revenue": keep the thing, drop the list of ideas.
+    prompt = re.sub(r"\s*,?\s*(?:\b(?:like|representing|symboli[sz]ing)\b|\bsuch as\b)[^,;.]*", "", prompt, flags=re.IGNORECASE)
+    parts = re.split(r"(?<=[,;.])\s+|\s+(?=with\b|each\b|showing\b|that\b)", " ".join(prompt.split()))
+    kept = [part for part in parts if not _TEXTY.search(part)]
+    out = " ".join(kept).strip(" ,;")
+    return out or prompt
+
+
 def full_prompt(prompt: str, style_id: str) -> str:
-    return f"{prompt.strip().rstrip('.')}. {style(style_id).prompt}, {_NO_TEXT}"
+    return f"{scrub(prompt).rstrip('.')}. {style(style_id).prompt}, {_NO_TEXT}"
 
 
 def _friendly(err: Exception) -> str:
@@ -401,8 +422,11 @@ def place(markdown: str, images: list[ArticleImage]) -> str:
 
     def flush() -> None:
         nonlocal waiting
+        # Blank lines on both sides, or the caption line runs into the next paragraph.
+        if out and out[-1].strip():
+            out.append("")
         for img in waiting:
-            out.extend(["", figure_markdown(img.url, img.alt, img.caption)])
+            out.extend([figure_markdown(img.url, img.alt, img.caption), ""])
         waiting = []
 
     for line in lines:
@@ -422,7 +446,6 @@ def place(markdown: str, images: list[ArticleImage]) -> str:
             continue
         if not stripped:
             if in_para and waiting:
-                out.append(line)
                 flush()
                 in_para = False
                 continue

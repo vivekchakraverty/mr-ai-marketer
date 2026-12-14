@@ -233,3 +233,31 @@ def test_redraw_swaps_the_figure_in_the_saved_article(tmp_path, monkeypatch, app
     bad = client.post("/blog-writer/images/redraw", headers=headers, json={"url": "/outputs/elsewhere.jpg", "prompt": "x", "style": "minimal"})
     assert bad.status_code == 404
     assert blog_writer.image_styles()[0].id == "photo"
+
+
+def test_figures_stand_apart_from_the_paragraphs_around_them():
+    # Without a blank line after it, "*caption*" merges into the next paragraph.
+    art = "# T\n\nIntro.\n\n## A\n\nFirst.\n\nSecond.\n\n## B\n\nOnly.\n"
+    imgs = [
+        blog_images.ArticleImage(url=f"/u{i}.jpg", path="", heading=h, prompt="", caption=f"Cap {i}.", alt="a", style="flat", model="m")
+        for i, h in enumerate(["", "A", "B"])
+    ]
+    out = blog_images.place(art, imgs)
+    for i in range(3):
+        assert f"\n\n![a](/u{i}.jpg" in out
+    assert "*Cap 0.*\n\n## A" in out and "*Cap 1.*\n\nSecond." in out and out.endswith("*Cap 2.*\n")
+    assert "\n\n\n" not in out
+
+
+@pytest.mark.parametrize(
+    "prompt, kept, gone",
+    [
+        ("A key unlocking a vault of value markers like time saved and revenue gained, glowing warmly", "A key unlocking a vault", "time saved"),
+        ("Three shelves with growing plants, each labeled with a plan name, under soft light", "Three shelves", "labeled"),
+        ('A shop window with a sign saying "Open", at dusk', "A shop window", "Open"),
+    ],
+)
+def test_prompts_lose_what_would_be_drawn_as_lettering(prompt, kept, gone):
+    out = blog_images.scrub(prompt)
+    assert kept in out and gone not in out
+    assert blog_images.scrub("A tidy desk by a window.") == "A tidy desk by a window."
