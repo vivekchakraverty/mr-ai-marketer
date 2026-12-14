@@ -264,6 +264,21 @@ The Tranco list is served from a Cloudflare Worker (`cloudflare/tranco-mirror/`)
 a daily copy in R2. The app downloads it about once a week into a local index, so lookups
 never depend on tranco-list.eu being up.
 
+**Website Builder.** Turns a design into website code you can deploy. It accepts:
+
+- an HTML mockup: an `.html` file, a `.zip` with its CSS, images and fonts, or a public link
+- a Claude Design mockup: its HTML or `.zip` export, or a public share link
+- a Figma link: a frame or a file, read through the Figma API with a personal access
+  token you add in Settings
+
+Mockups are rendered in headless Chromium first, so the model sees what the design looks
+like, not just its markup. Figma frames come with a layer spec (auto-layout, spacing,
+colors, type), their images and their icons as SVG. A Hugging Face vision model (Qwen3-VL,
+then Qwen2.5-VL, then Gemma 3) writes semantic, responsive, accessible HTML + CSS or
+Tailwind. If no vision model is available, coding models are used. You get a live
+preview at desktop, tablet and mobile widths, the design side by side, the code, a
+downloadable `.zip`, and a box to ask for changes.
+
 **Guest Post Suggester.** Finds sites that publish outside contributors, ranked by authority,
 and pulls out their submission details.
 

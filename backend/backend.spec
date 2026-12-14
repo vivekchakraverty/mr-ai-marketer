@@ -114,6 +114,13 @@ hiddenimports = [
     "app.captionwriter.modal_backend",
     "app.routers.fbig_topics",
     "app.fbigtopics.stats",
+    # Website Builder: render.py imports Playwright inside the function.
+    "app.routers.website_builder",
+    "app.websitebuilder.sources",
+    "app.websitebuilder.figma",
+    "app.websitebuilder.render",
+    "app.websitebuilder.generate",
+    "app.websitebuilder.package",
     "app.routers.influencer_db",
     # The Community section. Both halves are listed: the bot poller and the Telethon account
     # client are reached through routers rather than imported at module scope anywhere on the

@@ -64,6 +64,7 @@ from .routers import (
     video_brief,
     caption_writer,
     fbig_topics,
+    website_builder,
 )
 
 app = FastAPI(title="Mr. AI Marketer backend")
@@ -268,6 +269,7 @@ app.include_router(buyer_personas2.router)
 app.include_router(content_calendar.router)
 app.include_router(brand_forge.router)
 app.include_router(blog_writer.router)
+app.include_router(website_builder.router)
 app.include_router(community.router)
 app.include_router(community_account.router)
 app.include_router(email_writer.router)

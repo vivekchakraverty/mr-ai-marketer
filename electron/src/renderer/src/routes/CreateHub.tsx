@@ -126,6 +126,14 @@ export default function CreateHub(): React.JSX.Element {
           description="What to post about in your niche, ranked by how much it lifted real accounts above their own usual."
           onClick={() => openTool('fbtopics')}
         />
+        <ToolCard
+          size="hub"
+          index="12"
+          icon="website"
+          title="Website Builder"
+          description="Hand it an HTML mockup, a Claude Design or a Figma link; get back clean, responsive code you can ship."
+          onClick={() => openTool('website')}
+        />
       </div>
     </div>
   )

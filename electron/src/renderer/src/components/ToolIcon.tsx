@@ -12,6 +12,7 @@ export type ToolIconVariant =
   | 'video'
   | 'caption'
   | 'fbtopics'
+  | 'website'
 
 interface Props {
   variant: ToolIconVariant
@@ -31,7 +32,8 @@ const TOOL_COLOR: Record<ToolIconVariant, string> = {
   email: 'var(--tool-email)',
   video: 'var(--tool-video)',
   caption: 'var(--tool-caption)',
-  fbtopics: 'var(--tool-fbtopics)'
+  fbtopics: 'var(--tool-fbtopics)',
+  website: 'var(--tool-website)'
 }
 
 // Organic 4-corner-percentage "blob" radii, one per tool — matches the mockup's hand-drawn
@@ -49,7 +51,8 @@ const TOOL_BLOB: Record<ToolIconVariant, string> = {
   email: '47% 53% 52% 48%',
   video: '54% 46% 49% 51%',
   caption: '46% 54% 51% 49%',
-  fbtopics: '52% 48% 45% 55%'
+  fbtopics: '52% 48% 45% 55%',
+  website: '48% 52% 54% 46%'
 }
 
 export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Element {
@@ -386,6 +389,41 @@ export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Eleme
               }}
             />
           ))}
+        </div>
+      )
+      break
+    case 'website':
+      // A browser window: a cream frame with a tab bar and two content blocks in the badge color.
+      inner = (
+        <div style={glyphStyle}>
+          <div
+            style={{
+              position: 'absolute',
+              top: 4 * scale,
+              left: 2 * scale,
+              width: 20 * scale,
+              height: 16 * scale,
+              background: 'var(--surface)',
+              borderRadius: 3 * scale
+            }}
+          />
+          {[0, 1, 2].map((d) => (
+            <div
+              key={d}
+              style={{
+                position: 'absolute',
+                top: 6 * scale,
+                left: (4 + d * 3) * scale,
+                width: 1.6 * scale,
+                height: 1.6 * scale,
+                borderRadius: '50%',
+                background: 'var(--tool-website)'
+              }}
+            />
+          ))}
+          <div style={{ position: 'absolute', top: 10 * scale, left: 4 * scale, width: 9 * scale, height: 7 * scale, borderRadius: 1.5 * scale, background: 'var(--tool-website)' }} />
+          <div style={{ position: 'absolute', top: 10 * scale, left: 14.5 * scale, width: 5.5 * scale, height: 2 * scale, borderRadius: 1 * scale, background: 'var(--tool-website)' }} />
+          <div style={{ position: 'absolute', top: 14 * scale, left: 14.5 * scale, width: 5.5 * scale, height: 2 * scale, borderRadius: 1 * scale, background: 'var(--tool-website)' }} />
         </div>
       )
       break

@@ -22,11 +22,12 @@ export type Tool =
   | 'video'
   | 'caption'
   | 'fbtopics'
+  | 'website'
   | null
 
 export interface LibraryItem {
   id: string
-  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video' | 'Caption'
+  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video' | 'Caption' | 'Website'
   title: string
   subtitle: string
   created_at: string
