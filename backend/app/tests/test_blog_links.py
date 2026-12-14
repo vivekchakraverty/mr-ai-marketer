@@ -140,7 +140,7 @@ def test_add_links_places_relevant_outbound_and_internal_links(lexical, tranco_d
     ])
 
     res = blog_links.add_links(ARTICLE, topic="How to price a SaaS product", primary_keyword="saas pricing strategy",
-                               site_url="mysite.com", verify_links=False, embedder=lexical)
+                               site_url="mysite.com", verify_links=False, embedder=lexical, rerank=False)
     out = [link for link in res.links if link.kind == "outbound"]
     internal = [link for link in res.links if link.kind == "internal"]
 
@@ -164,7 +164,7 @@ def test_add_links_places_relevant_outbound_and_internal_links(lexical, tranco_d
 
 def test_add_links_without_site_or_tranco_explains_itself(lexical, monkeypatch):
     monkeypatch.setattr(tranco, "ensure_index", lambda *a, **k: False)
-    res = blog_links.add_links(ARTICLE, topic="SaaS pricing", verify_links=False, embedder=lexical)
+    res = blog_links.add_links(ARTICLE, topic="SaaS pricing", verify_links=False, embedder=lexical, rerank=False)
     assert res.markdown == ARTICLE
     assert any("Tranco" in n for n in res.notes)
     assert any("website" in n for n in res.notes)
@@ -219,3 +219,22 @@ def test_generate_endpoint_returns_linked_markdown_and_saves_it(tmp_path, monkey
     assert db.get_item(res.libraryId)["content"] == res.markdown
     xml = "".join(p._p.xml for p in Document(res.docxPath).paragraphs)
     assert "w:hyperlink" in xml
+
+
+def test_keyword_like_anchors_are_recognised_across_inflections():
+    assert blog_links._keyword_like("Fine-tuning small language models", ["fine-tune small language models"])
+    assert blog_links._keyword_like("small models", ["fine-tune small language models"])  # only keyword words
+    assert not blog_links._keyword_like("adapter layers", ["fine-tune small language models"])
+
+
+def test_reranker_veto_blocks_a_false_friend(lexical, monkeypatch):
+    class Veto(blog_links.Reranker):
+        def accepts(self, page, paragraph):
+            return "kittens" not in page
+
+    lines = ARTICLE.splitlines()
+    blocks = blog_links.linkable_blocks(ARTICLE)
+    cands = [blog_links.Candidate("https://x.org/kittens", "Value-based pricing kittens", "value based pricing subscription kittens", 100)]
+    placed = blog_links._place(lexical, lines, blocks, cands, kind="outbound", target=1, minimum=1, used_lines=set(),
+                               topic_text="pricing", avoid_anchor=[], verify=False, reranker=Veto())
+    assert placed == []

@@ -45,6 +45,16 @@ from . import public_research, tranco
 log = logging.getLogger(__name__)
 
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+# bge v1.5's instruction for short-query -> passage retrieval. A page title is the query
+# and a paragraph the passage. Without it, bge scores almost any same-field pair
+# 0.6-0.7, so a generic post from the same site can outscore the one that fits.
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+# Final check on every link: a 22M-parameter cross-encoder that reads the page and the
+# paragraph together. Embeddings put "your brand voice evolves" next to a page about
+# multilingual voice agents (0.70); the cross-encoder scores that pair -10.5, against
+# -1 to -6 for real matches. It only vetoes, so a missing model costs nothing.
+RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
+RERANK_MIN = -8.0
 USER_AGENT = "MrAIMarketer-BlogLinks/1.0 (desktop app; link checker)"
 
 OUT_PER_1000 = (2, 3, 4)  # min, target, max outbound links per 1,000 words
@@ -59,7 +69,8 @@ BLOCKED_DOMAINS = {
     "facebook.com", "instagram.com", "twitter.com", "x.com", "tiktok.com", "pinterest.com",
     "reddit.com", "quora.com", "linkedin.com", "youtube.com", "youtu.be", "threads.net",
     "google.com", "bing.com", "duckduckgo.com", "yahoo.com", "baidu.com", "yandex.ru",
-    "bit.ly", "t.co", "tinyurl.com", "amazon.com", "ebay.com", "aliexpress.com",
+    "bit.ly", "t.co", "tinyurl.com", "amazon.com", "ebay.com", "aliexpress.com", "alibaba.com",
+    "temu.com", "walmart.com", "etsy.com",
     "scribd.com", "slideshare.net", "issuu.com",
 }
 SKIP_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".zip", ".mp4", ".mp3", ".xml", ".json")
@@ -131,6 +142,49 @@ class Candidate:
 # --------------------------------------------------------------------------- embeddings
 
 
+class Reranker:
+    _model = None
+    _failed = False
+    _lock = threading.Lock()
+
+    def __init__(self) -> None:
+        self._cache: dict[tuple[str, str], float] = {}
+
+    @classmethod
+    def _load(cls):
+        if cls._model is None and not cls._failed:
+            with cls._lock:
+                if cls._model is None and not cls._failed:
+                    try:
+                        from sentence_transformers import CrossEncoder
+
+                        cls._model = CrossEncoder(RERANK_MODEL)
+                    except Exception as err:  # noqa: BLE001
+                        log.warning("Reranker unavailable, links are gated on embeddings alone: %s", err)
+                        cls._failed = True
+        return cls._model
+
+    @property
+    def available(self) -> bool:
+        return self._load() is not None
+
+    def accepts(self, page: str, paragraph: str) -> bool:
+        model = self._load()
+        if model is None:
+            return True
+        key = (page, paragraph)
+        if key not in self._cache:
+            self._cache[key] = float(model.predict([(page, paragraph)])[0])
+        return self._cache[key] >= RERANK_MIN
+
+
+def _stem(word: str) -> str:
+    for suffix in ("ing", "ed", "es", "s", "e"):
+        if len(word) > len(suffix) + 2 and word.endswith(suffix):
+            return word[: -len(suffix)]
+    return word
+
+
 def _tokens(text: str) -> list[str]:
     words = re.findall(r"[a-z0-9][a-z0-9'\-]*", text.lower())
     return [w[:-1] if len(w) > 4 and w.endswith("s") else w for w in words if w not in STOPWORDS]
@@ -156,8 +210,11 @@ class Embedder:
     def thresholds(self) -> tuple[float, float, float]:
         if self.name == "lexical":
             return 0.10, 0.08, 0.06
-        # bge-small v1.5 puts unrelated text around 0.4-0.5 and on-topic text at 0.6+.
-        return 0.60, 0.56, 0.54
+        # Calibrated on real search results and a real site's sitemap, scored as
+        # 0.7 x best paragraph (with QUERY_PREFIX) + 0.3 x topic. Pages that match the
+        # article scored 0.72-0.82; tangential ones scored 0.57-0.70. The floor applies
+        # only while reaching the minimum of 2 links, and keeps that minimum on-topic too.
+        return 0.72, 0.72, 0.68
 
     @classmethod
     def _load_local(cls):
@@ -218,8 +275,10 @@ class Embedder:
         self.name = "lexical"
         return self._normalize(self._lexical(texts))
 
-    def similarity(self, a: list[str], b: list[str]) -> np.ndarray:
-        """Cosine matrix [len(a), len(b)], embedding both sides with the same backend."""
+    def similarity(self, a: list[str], b: list[str], query: bool = False) -> np.ndarray:
+        """Cosine matrix [len(a), len(b)], embedding both sides with the same backend.
+
+        `query=True` marks `a` as short queries searched against passages `b`."""
         if self.name == "lexical" or (not self.name and self._load_local() is None and not self.hf_token):
             self.name = "lexical"
             ea, eb = self._lexical(a), self._lexical(b)
@@ -227,7 +286,7 @@ class Embedder:
             ea = np.pad(ea, ((0, 0), (0, width - ea.shape[1])))
             eb = np.pad(eb, ((0, 0), (0, width - eb.shape[1])))
             return self._normalize(ea) @ self._normalize(eb).T
-        ea = self.embed(a)
+        ea = self.embed([QUERY_PREFIX + t for t in a] if query else a)
         eb = self.embed(b)
         if self.name == "lexical":  # a backend failed between the two calls
             return self.similarity(a, b)
@@ -412,13 +471,18 @@ def gather_outbound(queries: list[str], own_host: str, notes: list[str]) -> list
         except Exception as err:  # noqa: BLE001 — one failed query shouldn't sink the rest
             failures += 1
             log.info("search failed for %r: %s", q, err)
+    wiki_ok = False
     for q in queries[:2]:
         try:
             found += _search_wikipedia(q)
-        except Exception:  # noqa: BLE001
-            pass
+            wiki_ok = True
+        except Exception as err:  # noqa: BLE001
+            log.info("wikipedia search failed for %r: %s", q, err)
     if failures == len(queries):
-        notes.append("Web search didn't answer, so outbound links come from Wikipedia only.")
+        notes.append(
+            "Web search didn't answer, so outbound links come from Wikipedia only."
+            if wiki_ok else "Neither web search nor Wikipedia answered (offline?), so no outbound links were added."
+        )
 
     own = tranco.registrable(own_host) if own_host else ""
     seen: set[str] = set()
@@ -575,15 +639,76 @@ def gather_internal(site: str) -> list[Candidate]:
     return out
 
 
+ENRICH_TOP = 12
+INTERNAL_MIN_Z = 1.5
+
+
+def _page_meta(url: str) -> tuple[str, str]:
+    """A page's real title and description. Sitemap slugs ("lora-fast") say too little."""
+    r = _site_get(url, timeout=8)
+    if r is None or "html" not in r.headers.get("Content-Type", "text/html"):
+        return "", ""
+    soup = BeautifulSoup(r.text[:300_000], "html.parser")
+
+    def meta(*names: str) -> str:
+        for n in names:
+            tag = soup.find("meta", attrs={"property": n}) or soup.find("meta", attrs={"name": n})
+            if tag and tag.get("content"):
+                return " ".join(str(tag["content"]).split())
+        return ""
+
+    title = meta("og:title") or (soup.title.get_text(" ", strip=True) if soup.title else "")
+    return title[:160], meta("description", "og:description")[:300]
+
+
+def shortlist_internal(embedder: Embedder, pages: list[Candidate], blocks: list[Block]) -> list[Candidate]:
+    """Narrow a whole site to the pages worth linking from this article.
+
+    Two things a fixed threshold can't do:
+      * Relative gating. Everything on a single-topic site scores alike against an
+        article in that field, so on a site with 20+ pages a page must stand clearly
+        above the site's typical score (z >= 1.5), not just clear a number.
+      * Real metadata. The survivors' titles and descriptions are fetched and replace
+        slug-derived titles before the final scoring.
+    """
+    if not pages:
+        return []
+    best = embedder.similarity([p.text for p in pages], [b.text for b in blocks], query=True).max(axis=1)
+    order = [int(i) for i in np.argsort(-best)]
+    if len(pages) >= 20 and embedder.name != "lexical":
+        med, sd = float(np.median(best)), float(best.std()) or 1e-6
+        order = [i for i in order if (best[i] - med) / sd >= INTERNAL_MIN_Z]
+    top = [pages[i] for i in order[:ENRICH_TOP]]
+    with futures.ThreadPoolExecutor(max_workers=6) as pool:
+        for cand, (title, desc) in zip(top, pool.map(lambda c: _page_meta(c.url), top)):
+            if title:
+                cand.title = title
+            if desc:
+                cand.snippet = desc
+    return top
+
+
 # --------------------------------------------------------------------------- placement
 
 
-def _choose_anchor(embedder: Embedder, line: str, cand: Candidate, avoid: list[str]) -> Phrase | None:
-    phrases = anchor_phrases(line)
+def _keyword_like(phrase: str, keywords: list[str]) -> bool:
+    """True when a phrase is essentially one of the article's own keywords, inflections
+    included ("Fine-tuning small language models" ~ "fine-tune small language models")."""
+    pt = {_stem(t) for t in _tokens(phrase)}
+    for kw in keywords:
+        kt = {_stem(t) for t in _tokens(kw)}
+        # Most of the keyword, or nothing but keyword words ("small models").
+        if kt and (len(pt & kt) / len(kt) >= 0.6 or (pt and pt <= kt)):
+            return True
+    return False
+
+
+def _choose_anchor(embedder: Embedder, line: str, cand: Candidate, avoid: list[str], used: set[str]) -> Phrase | None:
+    phrases = [p for p in anchor_phrases(line) if p.text.lower() not in used]
     if not phrases:
         return None
     phrases = phrases[:220]
-    sims = embedder.similarity([p.text for p in phrases], [cand.text])[:, 0]
+    sims = embedder.similarity([p.text for p in phrases], [cand.text], query=True)[:, 0]
     cand_tokens = set(_tokens(cand.text))
     avoid_l = [a.lower() for a in avoid if a]
     best, best_score = None, -1.0
@@ -593,8 +718,8 @@ def _choose_anchor(embedder: Embedder, line: str, cand: Candidate, avoid: list[s
         n = len(p.text.split())
         length_pref = {2: 0.0, 3: 0.03, 4: 0.03, 5: 0.01}.get(n, -0.02)
         score = float(s) + 0.15 * overlap + length_pref
-        if any(p.text.lower() == a for a in avoid_l):
-            score -= 0.2  # don't spend the article's own target keyword on someone else's page
+        if avoid_l and _keyword_like(p.text, avoid_l):
+            score -= 0.25  # keep the article's own keyword as anchor text for your own pages
         if score > best_score:
             best, best_score = p, score
     return best
@@ -613,10 +738,13 @@ def _place(
     topic_text: str,
     avoid_anchor: list[str],
     verify: bool,
+    reranker: Reranker | None = None,
+    used_anchors: set[str] | None = None,
 ) -> list[PlacedLink]:
+    used_anchors = used_anchors if used_anchors is not None else set()
     if not cands or not blocks or target <= 0:
         return []
-    para_sim = embedder.similarity([c.text for c in cands], [b.text for b in blocks])
+    para_sim = embedder.similarity([c.text for c in cands], [b.text for b in blocks], query=True)
     topic_sim = embedder.similarity([c.text for c in cands], [topic_text])[:, 0]
     # Read after scoring: which backend answered decides the scale.
     t_out, t_in, floor = embedder.thresholds
@@ -665,9 +793,12 @@ def _place(
             continue  # keep links apart: never in adjacent paragraphs
         if verify and not live.get(c.url, False):
             continue
-        phrase = _choose_anchor(embedder, lines[b.line_no], c, avoid_anchor)
+        if reranker is not None and not reranker.accepts(c.text, b.text):
+            continue
+        phrase = _choose_anchor(embedder, lines[b.line_no], c, avoid_anchor, used_anchors)
         if phrase is None:
             continue
+        used_anchors.add(phrase.text.lower())
         lines[b.line_no] = insert_link(lines[b.line_no], phrase, c.url)
         used_lines.add(b.line_no)
         used_cands.add(ci)
@@ -686,6 +817,7 @@ def add_links(
     hf_token: str = "",
     verify_links: bool = True,
     embedder: Embedder | None = None,
+    rerank: bool = True,
 ) -> LinkResult:
     """Return the article with outbound and internal links placed, plus a report.
 
@@ -695,6 +827,8 @@ def add_links(
     result = LinkResult(markdown=markdown, wordCount=count_words(markdown))
     notes = result.notes
     embedder = embedder or Embedder(hf_token)
+    reranker = Reranker() if rerank else None
+    used_anchors: set[str] = set()
     lines = markdown.splitlines()
     blocks = linkable_blocks(markdown)
     if not blocks:
@@ -725,6 +859,7 @@ def add_links(
                 embedder, lines, blocks, cands, kind="outbound", target=target, minimum=minimum,
                 used_lines=used_lines, topic_text=topic_text,
                 avoid_anchor=[primary_keyword, secondary_keyword], verify=verify_links,
+                reranker=reranker, used_anchors=used_anchors,
             )
             result.links += placed
             if cands and len(placed) < minimum:
@@ -740,13 +875,16 @@ def add_links(
         notes.append("Add your website to get 2-3 internal links to your own pages.")
     else:
         pages = gather_internal(site)
-        if not pages:
+        shortlist = shortlist_internal(embedder, pages, blocks)
+        if pages and not shortlist:
+            notes.append(f"None of the {len(pages)} pages found on {site_host} stood out as relevant to this article.")
+        elif not pages:
             notes.append(f"Couldn't read a sitemap, WordPress API or RSS feed on {site_host}, so no internal links were added.")
         else:
             placed = _place(
-                embedder, lines, blocks, pages, kind="internal", target=INTERNAL_RANGE[1], minimum=INTERNAL_RANGE[0],
+                embedder, lines, blocks, shortlist, kind="internal", target=INTERNAL_RANGE[1], minimum=INTERNAL_RANGE[0],
                 used_lines=used_lines, topic_text=topic_text,
-                avoid_anchor=[], verify=False,
+                avoid_anchor=[], verify=False, reranker=reranker, used_anchors=used_anchors,
             )
             result.links += placed
             if len(placed) < INTERNAL_RANGE[0]:
@@ -755,6 +893,8 @@ def add_links(
     result.relevanceModel = {"local": f"{EMBED_MODEL} (local)", "hf-api": f"{EMBED_MODEL} (HF Inference API)"}.get(
         embedder.name, "word overlap (embedding model unavailable)"
     )
+    if reranker is not None and result.links and reranker.available:
+        result.relevanceModel += f", checked by {RERANK_MODEL}"
     trailing = "\n" if markdown.endswith("\n") else ""
     result.markdown = "\n".join(lines) + trailing
     return result
