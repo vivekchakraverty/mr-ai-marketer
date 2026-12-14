@@ -4,6 +4,13 @@ name: Build desktop app
 # the backend and the Electron installer are both built natively per-OS in this matrix.
 on:
   workflow_dispatch:
+  # Every pull request gets installers to try, under "Artifacts" on its run. Nothing is
+  # released: the publish job below only runs for a version tag.
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   push:
     tags:
       - "v*"
@@ -13,8 +20,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  # A newer push to a pull request replaces its build. A tag's build is never cut short.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
+    # Three installers for every dependency bump would be a lot of runner time. ci.yml covers
+    # those, and this can still be started by hand on any branch.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.user.login != 'dependabot[bot]' }}
     strategy:
       fail-fast: false
       matrix:
@@ -251,6 +266,8 @@ jobs:
             electron/release/*.blockmap
             electron/release/latest*.yml
           if-no-files-found: error
+          # Pull request builds are for trying out; 0 means the repository's own default.
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 0 }}
 
   # Tag pushes get a real GitHub Release; a manual workflow_dispatch just leaves artifacts
   # attached to the run, which is what you want when testing the pipeline itself.

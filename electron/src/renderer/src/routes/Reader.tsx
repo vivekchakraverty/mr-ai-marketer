@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { useAppStore } from '../state/store'
 import BackendImage from '../components/BackendImage'
+import { ARTICLE_TOOLS } from '../components/BlogSites'
 import BackendVideo from '../components/BackendVideo'
 import EditableContent from '../components/EditableContent'
 import SendToDistributionModal from '../components/SendToDistributionModal'
-import { paperCard, primaryButtonSmall, tag } from '../styles/styleKit'
+import { paperCard, primaryButtonSmall, secondaryButtonSmall, tag } from '../styles/styleKit'
 
 export default function Reader(): React.JSX.Element | null {
   const item = useAppStore((s) => s.readerItem)
   const closeReader = useAppStore((s) => s.closeReader)
+  const openBlogPublisher = useAppStore((s) => s.openBlogPublisher)
   const [showSend, setShowSend] = useState(false)
 
   if (!item) return null
@@ -88,6 +90,11 @@ export default function Reader(): React.JSX.Element | null {
           <div style={primaryButtonSmall} onClick={() => setShowSend(true)}>
             Send to Distribution →
           </div>
+          {ARTICLE_TOOLS.includes(item.tool) && (
+            <div style={secondaryButtonSmall} onClick={() => openBlogPublisher(item.id)}>
+              Publish to a site →
+            </div>
+          )}
         </div>
       </div>
       {showSend && (

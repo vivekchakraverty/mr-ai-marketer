@@ -84,6 +84,7 @@ idna==3.18
 ImageHash==4.3.2
 importlib_resources==7.1.0
 iniconfig==2.3.0
+invoke==3.0.3
 Jinja2==3.1.6
 joblib==1.5.3
 jsonschema-specifications==2025.9.1
@@ -118,6 +119,7 @@ orjson==3.11.9
 overrides==7.7.0
 packaging==26.2
 pandas==3.0.3
+paramiko==5.1.0
 pefile==2024.8.26
 peft==0.20.0
 pillow==12.3.0
@@ -142,6 +144,7 @@ Pygments==2.20.0
 pyinstaller-hooks-contrib==2026.6
 pyinstaller==6.21.0
 PyJWT==2.13.0
+PyNaCl==1.6.2
 pyparsing==3.3.2
 PyPika==0.51.1
 pyproject_hooks==1.2.0

@@ -17,6 +17,7 @@ export default function BlogWriter(): React.JSX.Element {
   const setBlogField = useAppStore((s) => s.setBlogField)
   const requireHf = useAppStore((s) => s.requireHf)
   const goCreate = useAppStore((s) => s.goCreate)
+  const openBlogPublisher = useAppStore((s) => s.openBlogPublisher)
 
   const [result, setResult] = useState<GenerateBlogResponse | null>(null)
   const [loading, setLoading] = useState(false)
@@ -182,6 +183,9 @@ export default function BlogWriter(): React.JSX.Element {
                     subtitle="Blog article"
                     content={result.markdown}
                   />
+                  <div style={secondaryButtonSmall} onClick={() => openBlogPublisher(result.libraryId)}>
+                    Publish to a site →
+                  </div>
                   <div style={primaryButtonSmall} onClick={() => setShowSend(true)}>
                     Send to Distribution →
                   </div>

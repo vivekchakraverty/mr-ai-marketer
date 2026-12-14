@@ -276,6 +276,9 @@ export interface AppSettings {
   telegram: TelegramSettings
   setupWizard: SetupWizardSettings
   cloudPosting: CloudPostingSettings
+  /** Blog Publisher: site id -> its password, token or connection key. The backend database
+   *  holds everything else about a site and never this. */
+  blogSiteSecrets: Record<string, string>
 }
 
 /**
@@ -362,5 +365,6 @@ export const EMPTY_SETTINGS: AppSettings = {
     mastodonConnectedAt: '',
     blueskyDid: '',
     blueskyConnectedAt: ''
-  }
+  },
+  blogSiteSecrets: {}
 }
