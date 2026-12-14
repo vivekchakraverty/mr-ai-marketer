@@ -99,6 +99,13 @@ requests-oauthlib==2.0.0
 # and populating groups has to speak MTProto as the signed-in user.
 telethon==1.44.0
 
+# Blog Publisher (app/blogpublisher)
+# markdown-it-py renders the post to HTML with raw HTML switched off; it was already here
+# transitively and is now imported directly. paramiko is for SFTP sites only and is imported
+# when one is used. FTP and FTPS are the standard library, GitHub is plain requests.
+markdown-it-py==4.2.0
+paramiko==5.1.0
+
 # Lead Gen Agent (vendor/leadgen)
 # Deliberately almost dependency-free: discovery is Overpass/SearXNG over httpx, enrichment
 # is httpx + beautifulsoup4, embeddings reuse sentence-transformers (BAAI/bge-small-en-v1.5),

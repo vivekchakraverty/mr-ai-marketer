@@ -58,6 +58,13 @@ hiddenimports = [
     "app.services.buyer_personas2",
     "app.services.buyer_personas2_models",
     "app.routers.blog_writer",
+    "app.routers.blog_publisher",
+    "app.blogpublisher.publisher",
+    "app.blogpublisher.html_site",
+    "app.blogpublisher.wordpress",
+    "app.blogpublisher.transports",
+    # Imported only when an SFTP site is used.
+    "paramiko",
     "app.routers.email_writer",
     "app.services.ctr_predictor",
     "app.routers.guest_post",

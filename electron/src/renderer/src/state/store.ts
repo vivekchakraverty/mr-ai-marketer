@@ -114,6 +114,12 @@ interface AppState {
   goManage: () => void
   goCommunity: () => void
   goDistribute: () => void
+  distributeView: 'channels' | 'sites'
+  setDistributeView: (view: 'channels' | 'sites') => void
+  /** A Library article on its way to the blog composer, cleared once it has been loaded. */
+  blogDraftItemId: string | null
+  openBlogPublisher: (libraryItemId: string) => void
+  clearBlogDraftItem: () => void
   goLibrary: () => void
   goSettings: () => void
   openTool: (tool: Exclude<Tool, null>) => void
@@ -227,6 +233,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   goManage: () => set({ route: 'manage', tool: null, readerItem: null }),
   goCommunity: () => set({ route: 'community', tool: null, readerItem: null }),
   goDistribute: () => set({ route: 'distribute', tool: null, readerItem: null }),
+  distributeView: 'channels',
+  setDistributeView: (view) => set({ distributeView: view }),
+  blogDraftItemId: null,
+  openBlogPublisher: (libraryItemId) =>
+    set({ route: 'distribute', tool: null, readerItem: null, distributeView: 'sites', blogDraftItemId: libraryItemId }),
+  clearBlogDraftItem: () => set({ blogDraftItemId: null }),
   goLibrary: () => set({ route: 'library', tool: null, readerItem: null }),
   goSettings: () => set({ route: 'settings', tool: null, readerItem: null }),
   openTool: (tool) => set({ route: 'create', tool, readerItem: null }),

@@ -72,6 +72,10 @@
       {
         "from": "../resources/poster-space",
         "to": "poster-space"
+      },
+      {
+        "from": "../resources/wordpress-plugin",
+        "to": "wordpress-plugin"
       }
     ],
     "win": {

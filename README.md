@@ -322,6 +322,18 @@ The **Distribution Calendar** shows scheduled posts alongside country and region
 observances. Dates are displayed in your local time zone; see the
 [calendar guide](docs/distribution-calendar.md).
 
+**Distribute → Blog sites** publishes articles to your own websites, now or on a schedule:
+
+* **WordPress**, through a small plugin that comes with the app. Save the zip from *Connect a
+  site*, upload it in WordPress, create a connection key under Settings → Mr. AI Marketer, and
+  paste that key into the app. WordPress holds scheduled posts, so they go out with the app closed.
+* **Plain HTML sites**, over SFTP, FTPS, FTP, or a GitHub repository that your host deploys from.
+  Scheduled posts need the app open; one that was missed goes out the next time you open it.
+
+Nothing is published to a site until it is verified as yours. For an HTML site the app uploads a
+small file and reads it back from the public address; for WordPress the plugin and the app each
+prove they hold the same key. The app never overwrites a page it did not create.
+
 Reddit posts and Discord replies always pause for your approval before they go out. That's
 deliberate: it's the line between automation that builds an audience and automation that
 reads as spam.

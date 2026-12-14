@@ -17,10 +17,12 @@ import AddChannelModal from '../components/AddChannelModal'
 import ApprovalQueueCard from '../components/ApprovalQueueCard'
 import BackendImage from '../components/BackendImage'
 import BackendVideo from '../components/BackendVideo'
+import BlogSites from '../components/BlogSites'
 import ChannelConnectModal from '../components/ChannelConnectModal'
 import DistributionCalendar from '../components/DistributionCalendar'
 import { cloudSpaceStatus, type CloudSpaceStatus } from '../api/client'
 import MailComposer from '../components/MailComposer'
+import SegmentedControl from '../components/SegmentedControl'
 import {
   BROADCAST_CHANNELS,
   COMMUNITY_CHANNELS,
@@ -131,7 +133,45 @@ function ChannelCard({
   )
 }
 
+const VIEWS = { channels: 'Channels', sites: 'Blog sites' } as const
+
 export default function Distribute(): React.JSX.Element {
+  const view = useAppStore((s) => s.distributeView)
+  const setView = useAppStore((s) => s.setDistributeView)
+
+  return (
+    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '30px 34px 60px' }}>
+      <div style={{ marginBottom: 22 }}>
+        <div
+          style={{
+            font: "700 13.5px 'Quicksand'",
+            letterSpacing: '.05em',
+            textTransform: 'uppercase',
+            color: 'var(--ink-faint)',
+            textDecoration: 'underline wavy',
+            textDecorationColor: 'var(--ink-faint)',
+            textUnderlineOffset: 4
+          }}
+        >
+          Distribute
+        </div>
+        <div style={{ font: "700 30px 'Kalam'", color: 'var(--ink)', marginTop: 6 }}>Yeet it to every channel</div>
+      </div>
+
+      <div style={{ maxWidth: 280, marginBottom: 24 }}>
+        <SegmentedControl
+          options={Object.values(VIEWS)}
+          value={VIEWS[view]}
+          onChange={(v) => setView(v === VIEWS.sites ? 'sites' : 'channels')}
+        />
+      </div>
+
+      {view === 'sites' ? <BlogSites /> : <Channels />}
+    </div>
+  )
+}
+
+function Channels(): React.JSX.Element {
   const [queue, setQueue] = useState<DistributionJob[]>([])
   const [jobs, setJobs] = useState<DistributionJob[]>([])
   const [channels, setChannels] = useState<ChannelStatus[]>([])
@@ -313,24 +353,7 @@ export default function Distribute(): React.JSX.Element {
   const allCommunityChannels = communityChannels.length > 0 ? communityChannels : catalogue(COMMUNITY_CHANNELS)
 
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '30px 34px 60px' }}>
-      <div style={{ marginBottom: 22 }}>
-        <div
-          style={{
-            font: "700 13.5px 'Quicksand'",
-            letterSpacing: '.05em',
-            textTransform: 'uppercase',
-            color: 'var(--ink-faint)',
-            textDecoration: 'underline wavy',
-            textDecorationColor: 'var(--ink-faint)',
-            textUnderlineOffset: 4
-          }}
-        >
-          Distribute
-        </div>
-        <div style={{ font: "700 30px 'Kalam'", color: 'var(--ink)', marginTop: 6 }}>Yeet it to every channel</div>
-      </div>
-
+    <>
       <MailComposer />
 
       <div style={{ marginBottom: 14, display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
@@ -656,7 +679,7 @@ export default function Distribute(): React.JSX.Element {
       )}
 
       {addOpen && <AddChannelModal onClose={() => setAddOpen(false)} onAdded={refreshChannels} />}
-    </div>
+    </>
   )
 }
 

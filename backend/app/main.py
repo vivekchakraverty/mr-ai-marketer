@@ -29,6 +29,7 @@ from .routers import (
     music_audience,
     viral_footprint,
     game_analysis,
+    blog_publisher,
     blog_writer,
     community,
     community_account,
@@ -180,6 +181,13 @@ def on_startup() -> None:
     guest_post.initialize()
     marketing_plan.initialize()
     distribution.start_scheduler()
+    # Blog posts waiting for a connected website. Idle until Electron hands over that site's
+    # password, so nothing is tried with credentials that are not there yet.
+    from .blogpublisher import publisher as blog_publishing
+    from .blogpublisher import store as blog_store
+
+    blog_store.initialize()
+    blog_publishing.start_scheduler()
     # The Social Post Generator only improves if its collect/measure/rebuild loop
     # keeps running; the thread self-skips until the user configures credentials.
     social_post.start_scheduler()
@@ -268,6 +276,7 @@ app.include_router(buyer_personas2.router)
 app.include_router(content_calendar.router)
 app.include_router(brand_forge.router)
 app.include_router(blog_writer.router)
+app.include_router(blog_publisher.router)
 app.include_router(community.router)
 app.include_router(community_account.router)
 app.include_router(email_writer.router)
