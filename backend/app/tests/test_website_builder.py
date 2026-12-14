@@ -125,7 +125,7 @@ def test_zip_upload_keeps_assets_and_skips_path_traversal():
     assert "img/logo.png" in src.assets
     assert "css/main.css" not in src.assets  # code is rewritten, not copied
     assert "color:#123456" in src.markup  # but the model sees the stylesheet
-    assert any("render" in n.lower() for n in src.notes)
+    assert any("screenshotted" in n for n in src.notes)
 
 
 def test_inline_base64_images_become_files():

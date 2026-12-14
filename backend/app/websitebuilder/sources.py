@@ -198,9 +198,10 @@ def from_upload(filename: str, data: bytes, kind: str = "html") -> DesignSource:
             if shot.title and src.title in ("index", "Website", "mockup"):
                 src.title = shot.title
         except render.RenderUnavailable as err:
-            src.notes.append(f"Couldn't render a screenshot ({err}); building from the markup alone.")
-        except Exception as err:  # noqa: BLE001
-            src.notes.append(f"Rendering the mockup failed ({err}); building from the markup alone.")
+            src.notes.append(f"The design couldn't be screenshotted, so it was built from the markup alone. {err}")
+        except Exception as err:  # noqa: BLE001 — the raw Playwright text means nothing to the user
+            log.warning("website builder: rendering the mockup failed: %s", err)
+            src.notes.append("The design couldn't be screenshotted, so it was built from the markup alone.")
 
         markup = _inline_local_css(markup, root, entry_dir)
     markup = extract_data_images(markup, src.assets)
@@ -223,7 +224,7 @@ def from_url(url: str, kind: str = "url") -> DesignSource:
     try:
         shot = render.render(url, wait_ms=4000)
     except render.RenderUnavailable as err:
-        raise SourceError(f"Reading a link needs a Chromium browser on this machine. {err}", 503) from err
+        raise SourceError(f"Reading a link needs a browser to open it. {err}", 503) from err
     except Exception as err:  # noqa: BLE001
         raise SourceError(f"Couldn't open that link: {err}", 502) from err
 

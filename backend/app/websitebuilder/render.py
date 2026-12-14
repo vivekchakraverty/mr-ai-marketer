@@ -38,6 +38,9 @@ class RenderUnavailable(RuntimeError):
     pass
 
 
+NO_BROWSER = "No Chromium-based browser was found. Installing Microsoft Edge or Google Chrome fixes this."
+
+
 def render(url: str, *, wait_ms: int = 2500) -> Rendered:
     """Open `url` (https:// or file://) and return the design frame's DOM + screenshot."""
     try:
@@ -53,7 +56,7 @@ def render(url: str, *, wait_ms: int = 2500) -> Rendered:
                 pw, user_data_dir=profile, headless=True, viewport=VIEWPORT, device_scale_factor=1,
             )
         except chromium_launch.NoChromiumAvailable as err:
-            raise RenderUnavailable(str(err)) from err
+            raise RenderUnavailable(NO_BROWSER) from err
         try:
             page = ctx.new_page()
             page.goto(url, wait_until="load", timeout=NAV_TIMEOUT_MS)

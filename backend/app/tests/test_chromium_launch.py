@@ -101,3 +101,23 @@ def test_caller_arguments_are_passed_through_untouched():
     assert seen["user_data_dir"] == "/profile"
     assert seen["headless"] is False
     assert seen["args"] == ["--load-extension=x"]
+
+
+class _RealWordingPlaywright(_FakePlaywright):
+    """A missing *channel* is worded differently from a missing bundled browser."""
+
+    def launch_persistent_context(self, channel=None, **kwargs):
+        if channel is None or channel in self.available:
+            return super().launch_persistent_context(channel=channel, **kwargs)
+        self.attempts.append(channel)
+        raise RuntimeError(
+            f"BrowserType.launch_persistent_context: Chromium distribution '{channel}' is not found at "
+            f"/opt/microsoft/{channel}/{channel}\nRun \"playwright install {channel}\""
+        )
+
+
+def test_a_missing_edge_in_playwrights_own_words_still_reaches_chrome():
+    """Found in the Website Builder on Linux: the search stopped at Edge and never tried Chrome."""
+    fake = _RealWordingPlaywright({"chrome"})
+    assert chromium_launch.launch_persistent_context(fake) == "context:chrome"
+    assert fake.attempts == [None, "msedge", "chrome"]

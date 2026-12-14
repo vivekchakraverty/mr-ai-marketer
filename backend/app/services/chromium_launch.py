@@ -40,6 +40,10 @@ _MISSING_MARKERS = (
     "executable doesn't exist",
     "please run the following command to download new browsers",
     "looks like playwright was just installed",
+    # A channel (msedge, chrome) that isn't installed: "Chromium distribution 'msedge' is
+    # not found at /opt/microsoft/msedge/msedge". Without this the search stopped at Edge
+    # and never tried Chrome.
+    "is not found at",
 )
 
 
