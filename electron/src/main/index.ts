@@ -24,6 +24,7 @@ import {
   stopStaleActivepieces
 } from './activepieces'
 import { hasBeenSetUp as leadgenHasBeenSetUp, isLeadgenRunning, startLeadgen, stopLeadgen, stopStaleLeadgen } from './leadgen'
+import { registerSiteWardenIpc, stopSiteWarden } from './sitewarden'
 import { checkForUpdate, downloadUpdate, getUpdateState, installUpdate, startUpdateWatch } from './updater'
 
 let mainWindow: BrowserWindow | null = null
@@ -364,6 +365,7 @@ if (singleInstance) app.whenReady().then(async () => {
     assertWorkspaceAvailable(id)
     workspaceSwitching = true
     try {
+      stopSiteWarden()
       await distributionStartup
       if (activepiecesHasBeenSetUp()) await stopActivepieces()
       await stopStaleActivepieces()
@@ -378,6 +380,7 @@ if (singleInstance) app.whenReady().then(async () => {
       throw err
     }
   })
+  registerSiteWardenIpc()
   ipcMain.handle('shell:open-file', (_event, path: string) => shell.openPath(path))
 
   /**
@@ -551,6 +554,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  stopSiteWarden()
   if (!singleInstance || workspaceSwitching) return
   stopBackend()
   void stopActivepieces()

@@ -116,6 +116,7 @@ interface AppState {
   goManage: () => void
   goCommunity: () => void
   goDistribute: () => void
+  goSecurity: () => void
   distributeView: DistributeView
   setDistributeView: (view: DistributeView) => void
   /** Where the website editor should open, cleared once it has. */
@@ -242,6 +243,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   goManage: () => set({ route: 'manage', tool: null, readerItem: null }),
   goCommunity: () => set({ route: 'community', tool: null, readerItem: null }),
   goDistribute: () => set({ route: 'distribute', tool: null, readerItem: null }),
+  goSecurity: () => set({ route: 'security', tool: null, readerItem: null }),
   distributeView: 'channels',
   setDistributeView: (view) => set({ distributeView: view }),
   siteEditorTarget: null,

@@ -29,12 +29,15 @@ BACKUP_DIR = config.DATA_DIR / "backups"
 
 # Every SQLite database the app owns, by the name it gets inside a backup set. The
 # social-post and lead-gen databases belong to vendored projects but hold the user's own
-# corpus and pipeline, so they are theirs to keep.
+# corpus and pipeline, so they are theirs to keep. website-security is written by the Electron
+# side (electron/src/main/sitewarden/store.ts), which lets go of the file when idle so that a
+# restore can replace it.
 SOURCES: dict[str, Path] = {
     "app": config.DB_PATH,
     "social-post": config.DATA_DIR / "social-post.sqlite3",
     "leadgen": config.DATA_DIR / "leadgen" / "leadgen.sqlite3",
     "topic-scout": config.DATA_DIR / "topic-scout-history.sqlite3",
+    "website-security": config.DATA_DIR / "sitewarden" / "sitewarden.db",
 }
 
 
@@ -46,7 +49,7 @@ def _snapshot(source: Path, target: Path) -> int:
     """One consistent copy of a live database. Returns the byte size written."""
     src = sqlite3.connect(f"file:{source}?mode=ro", uri=True, timeout=30)
     try:
-        dest = sqlite3.connect(target)
+        dest = sqlite3.connect(target, timeout=30)
         try:
             # backup() holds a read lock only for each batch, so a long backup does not block
             # writers for its whole duration.
@@ -56,6 +59,25 @@ def _snapshot(source: Path, target: Path) -> int:
     finally:
         src.close()
     return target.stat().st_size
+
+
+def _put_back(source: Path, target: Path) -> None:
+    """Replace a database that other connections may have open.
+
+    Written through SQLite rather than over the file: Windows will not delete a -wal sidecar
+    that any connection still has open, and this app keeps some open for its whole life, so
+    swapping files failed halfway through a restore there.
+    """
+    try:
+        _snapshot(source, target)
+    except sqlite3.OperationalError:
+        raise  # locked or unwritable: the target is fine, so leave it alone
+    except sqlite3.DatabaseError:
+        # The target is too damaged for SQLite to open, which is what a backup is for. Replace
+        # it wholesale. Any -wal/-shm beside it would describe the damaged file, so they go too.
+        for sidecar in (f"{target}-wal", f"{target}-shm"):
+            Path(sidecar).unlink(missing_ok=True)
+        shutil.copy2(source, target)
 
 
 def create(label: str = "") -> dict:
@@ -134,12 +156,7 @@ def restore(backup_id: str) -> dict:
         if not source.is_file():
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Copied rather than snapshotted: the source here is a static file, and the target is
-        # about to be replaced wholesale. Any -wal/-shm beside the target would describe the
-        # database being overwritten, so they go too.
-        for sidecar in (f"{target}-wal", f"{target}-shm"):
-            Path(sidecar).unlink(missing_ok=True)
-        shutil.copy2(source, target)
+        _put_back(source, target)
         restored.append(key)
 
     if not restored:

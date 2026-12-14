@@ -6,12 +6,12 @@
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6.svg)](#getting-set-up)
 
 A desktop app that does the marketing work a small team would otherwise do by hand: research
-what to say, write it, publish it, and track what happened. It runs on **your own computer**,
+what to say, write it, publish it, track what happened, and keep your website safe. It runs on **your own computer**,
 using **your own accounts**. There is no company server in the middle, no subscription, and
 nothing of yours is uploaded anywhere you didn't point it at.
 
-It looks like a friendly beach-themed app. Underneath it is about twenty separate tools
-wired into one place.
+It looks like a friendly beach-themed app. Underneath it is more than thirty separate
+tools wired into one place.
 
 ---
 
@@ -34,21 +34,35 @@ wired into one place.
 
 ## What you can actually do with it
 
-Eleven screens, grouped by what you're trying to get done:
+Twelve screens, grouped by what you're trying to get done:
 
 | Screen | What it's for |
 | --- | --- |
-| **Home** | The front door — recent work and shortcuts. |
-| **Research / Strategy** | Decide what to do: build a marketing plan, define your brand, create evidence-linked audience personas, find topics and sales leads, browse an influencer database. |
-| **Create** | Write it: blog posts, guest posts, tutorials, documentation, social posts, Mastodon posts, marketing emails. |
-| **Engage** | Your own Bluesky, Mastodon and Tumblr feeds — reply, post, keep up with your community. |
-| **Analytics** | What happened: your sales pipeline, email opens and clicks, how your posts performed against comparable accounts. |
-| **Manage** | A live planning workspace where you track campaigns and budgets. |
+| **Home** | The front door: recent work and shortcuts. |
+| **Research / Strategy** | Decide what to do: marketing plan, brand, topics, sales leads, influencers, buyer personas, a four-week content calendar. |
+| **Create** | Make it: blog posts, guest posts, tutorials, documentation, websites, emails, video briefs, and posts for Bluesky, Mastodon, Tumblr, Facebook and Instagram. |
+| **Engage** | Your own Bluesky, Mastodon and Tumblr feeds: reply, post, keep up with your community. |
+| **Analytics** | What happened: your sales pipeline, email opens and clicks, and how your Bluesky and Mastodon posts did. |
+| **Manage** | Live trackers for ad campaigns, budgets, leads and influencer outreach. |
 | **Community** | Run a Telegram community: an open group anyone can be added to, and a paid channel people subscribe to. |
-| **Align** | Find readers for writing, analyze music locally, and search public videos for copies of an uploaded reel. |
-| **Distribute** | Connect the places you publish to, and push finished work out to them. |
+| **Align** | Find the audience for something you made: writing, music, videos, games or visual art. |
+| **Distribute** | Connect the places you publish to, including your own websites, and send finished work out now or on a schedule. |
+| **Security** | Check your own websites for security problems, with the fix for each one. |
 | **Library** | Everything the app has ever made for you, in one list. |
-| **Settings** | Your accounts and keys. All stored encrypted on your machine. |
+| **Settings** | Your accounts and keys, all stored encrypted on your machine, plus backups and updates. |
+
+### Everything at a glance
+
+| Area | Tools |
+| --- | --- |
+| Research | [Marketing Plan](#research--strategy) with Keyword Surfer, Brand Studio, Topic Scout, Lead Gen Agent, Influencer Database, Buyer Persona, Content Calendar |
+| Create | [Blog Writer](#create), Guest Post Suggester, Tutorial Maker, DocuMaker, Bluesky / Mastodon / Tumblr Post Creators, Email Writer, Video Brief, FB + IG Caption Writer, FB + IG Topic Ideas, Website Builder |
+| Inside the post creators | Hashtag Suggester, posting-time guidance, companion images |
+| Publish | [Channels](#distribute), Distribution Calendar, cloud posting, Blog sites (HTML and WordPress), Website editor |
+| Measure | [Outreach CRM, Email, Bluesky and Mastodon analytics](#analytics) |
+| Find your audience | [Align](#align) for Writing, Music, Videos, Games and Visual Art |
+| Protect | [Website security](#security): quick scan, malware checks, deep scans, Cloudflare protection, 24/7 monitoring |
+| Across the app | [Workspaces, Notification Center, scrap shelf, backups, updates](#across-the-whole-app) |
 
 ---
 
@@ -77,9 +91,14 @@ it read access; if you plan to deploy your own Spaces, give it write access too.
 image generation and the larger text models fast.
 
 Signing up is free and new accounts get roughly **$30 of free GPU credit** — for this app's
-usage that goes a long way, and for many people it never runs out. You only need Modal if you
-want Brand Studio to generate brand visuals and run its text model on a fast GPU. Skip it and
-everything else still works.
+usage that goes a long way, and for many people it never runs out. You need Modal for:
+
+- **Video Brief** and the **FB + IG Caption Writer**, which run their own models on your GPU
+- **Align → Games**, which looks at frames of your gameplay
+- **Brand Studio** visuals, and its text model at full speed
+- the **Email Writer**, optionally: it's free without Modal, just slower
+
+Skip Modal and everything else still works.
 
 Modal bills per second of GPU time, so set a budget cap under **Usage & Billing → Budgets**
 before you start. That takes ten seconds and removes the only real risk.
@@ -87,7 +106,9 @@ before you start. That takes ten seconds and removes the only real risk.
 ### Everything else is free
 
 Bluesky, Mastodon, Reddit, Discord, Telegram, LinkedIn, Facebook and the rest are free
-accounts. The search tools use free public sources. The database is a file on your disk.
+accounts. The search tools use free public sources. The database is a file on your disk. The
+Security screen needs no account for its basic scan; its optional malware checks, Cloudflare and
+Oracle features use your own free accounts.
 
 ---
 
@@ -98,8 +119,8 @@ accounts. The search tools use free public sources. The database is a file on yo
 Download the latest `mr-ai-marketer-Setup-<version>-x64.exe` from
 [Releases](../../releases) and run it. Windows 10/11, 64-bit. Nothing else to install —
 Python and the whole engine are inside the installer, which is why it's around 600MB.
-For version 2.1.0, open the [v2.1.0 release](../../releases/tag/v2.1.0) and choose the
-Windows installer there.
+For version 3.0.0, open the [v3.0.0 release](../../releases/tag/v3.0.0) and choose the
+Windows installer there. The macOS and Linux downloads on the same page are experimental.
 
 **Windows will warn you before it runs.** You'll get a blue *"Windows protected your PC"*
 box from SmartScreen. That's expected and it isn't a virus warning: it means the installer
@@ -139,8 +160,8 @@ signed, and this project doesn't have a certificate. Mac users download new vers
 
 #### What you need first
 
-- **Windows 10/11** (the app is built for Windows today).
-- **Node.js 20+** — [nodejs.org](https://nodejs.org).
+- **Windows 10/11** (the main supported system; macOS and Linux builds are experimental).
+- **Node.js 22+** — [nodejs.org](https://nodejs.org).
 - **Python 3.11 or 3.12** — [python.org](https://python.org).
 - **WSL2 with Docker** — only needed for publishing and lead generation. The app walks you
   through installing it the first time you open Distribute.
@@ -199,15 +220,22 @@ opens a draft release — see [.github/workflows/build.yml](.github/workflows/bu
 
 ### First run
 
-Open **Settings** and paste in your Hugging Face token. That alone unlocks most of the app.
+A short setup walkthrough runs the first time you open the app; you can repeat it from
+**Settings → Setup walkthrough**. The one thing worth doing straight away is pasting in your
+Hugging Face token. That alone unlocks most of the app.
 Everything else — Bluesky, Mastodon, your mail account, Modal — is optional and can be added
 whenever you need the tool that uses it.
 
-Three tools (Blog Writer, Email Writer, Brand Studio) run **fine-tuned models you deploy
-yourself** as Hugging Face Spaces. A Space is a small hosted app; the free CPU tier is enough,
-it just takes a minute to wake up. See [Configuration reference](#configuration-reference)
-for which variable points at which Space. Until you deploy them, those three tools say so
-plainly instead of failing in a confusing way.
+Two tools, Blog Writer and Brand Studio, need **fine-tuned models you deploy yourself** as
+Hugging Face Spaces. A Space is a small hosted app; the free CPU tier is enough, it just takes a
+minute to wake up. See [Configuration reference](#configuration-reference) for which variable
+points at which Space. Until you deploy them, those tools say so plainly instead of failing in a
+confusing way. The Email Writer works out of the box on the project's public Space, and you can
+point it at your own.
+
+Video Brief, the FB + IG Caption Writer and Align → Games set up their own model in your Modal
+account. Video Brief and the Caption Writer have a setup button in Settings; Games does it on
+your first analysis.
 
 ---
 
@@ -218,7 +246,9 @@ plainly instead of failing in a confusing way.
 **Marketing Plan Generator.** Describe your business, budget and team. Get back a ten-section
 strategy — SEO, social, paid ads, a budget split and a 90-day timeline. It looks up real
 keyword data and real advertising benchmarks rather than inventing numbers, and it reads from
-a library of marketing books to ground its advice.
+a library of marketing books to ground its advice. A second tab,
+[Keyword Surfer](#keyword-surfer), collects search volumes from real Google results pages and can
+feed them into a plan.
 
 **Brand Studio.** A twelve-section brand document: who you are, how you sound, what you
 promise, what you never say, plus visual direction. Written by a model fine-tuned on branding
@@ -289,36 +319,72 @@ real screenshots pulled from the video at the right moments.
 **DocuMaker.** Upload a screen recording. It transcribes what you did, writes the
 documentation, and matches screenshots to each step.
 
-**Social Post Generator.** Learns from posts that genuinely performed well in your corner of
+**Bluesky Post Creator.** Learns from posts that genuinely performed well in your corner of
 the internet, then writes in that shape — without copying anyone. Gets better the longer you
-use it.
+use it. Adding a niche collects its posts for you.
 
 **Mastodon Post Creator.** The same idea for Mastodon, with one addition: Mastodon has no
 central rulebook, and servers differ sharply on automation and promotion. The tool reads your
 server's actual rules and makes you read them before it will write anything.
 
+**Tumblr Post Creator.** Learns from Tumblr posts that earned more notes than their own blog
+usually gets, tags included. Nothing is imported until you press *Import*.
+
+All three creators share the same helpers:
+
+- **Hashtag Suggester.** Ranks tags on fit to your draft, what's trending, and real usage
+  numbers. When it can't get real data it says so rather than guessing.
+- **Posting time.** Shows which hours did better, measured on real posts, along with how big the
+  difference is. Mastodon timing is measured on your own server.
+- **Companion images.** The app suggests an image prompt, you edit it, and nothing is drawn until
+  you press Generate.
+
 **Email Writer.** Marketing emails from a one-line brief, written by a model fine-tuned on
 real campaigns. It also predicts a click-through rate so you can compare drafts — a
 statistical estimate, always labelled as one.
 
-**Hashtag Suggester.** Built into both post composers. Ranks tags on fit to your draft, what's
-trending, and real usage numbers. When it can't get real data it says so rather than guessing.
+**FB + IG Topic Ideas.** Pick a niche and see which kinds of post and which topics did better or
+worse than usual for real Facebook and Instagram accounts, and how strong the evidence is. One
+click takes a topic to Video Brief or the Caption Writer.
 
-### Engage, Analytics, Manage, Community, Distribute
+**Video Brief.** Describe a topic and get a ready-to-film plan for a Reel, post or ad: a
+text-to-video prompt, a hook for the first two seconds, a shot list, on-screen text and style
+notes, modelled on real top-performing videos in your niche.
 
-**Engage** puts your Bluesky timeline and notifications, your Mastodon community, and your
-Tumblr dashboard and activity, inside the app so you can reply without leaving. Each tab
-speaks its own network's language rather than a lowest common denominator: the Tumblr side
+**FB + IG Caption Writer.** A model trained on captions that out-performed their own accounts.
+Set the length and the number of hashtags and emojis, and optionally a call to action or a
+question. It writes eight drafts and keeps the first that follows every rule.
+
+### Engage
+
+**Engage** puts your Bluesky timeline, notifications and suggested people to follow, your Mastodon
+community, and your Tumblr dashboard and activity inside the app, so you can reply without leaving.
+Each tab speaks its own network's language rather than a lowest common denominator: the Tumblr side
 reblogs (with or without a comment) instead of replying, because that is what Tumblr's API
 can do and how conversation there actually works, and it treats tags as a real field because
 on Tumblr they are the distribution.
 
-**Analytics** has three views: your **sales pipeline** as a board, **email** opens/clicks/
-bounces for everything the app has sent, and **Bluesky** performance compared against a
-cohort of similar accounts.
+Posts can carry pictures with alt text, video, or a YouTube embed, and Bluesky and Mastodon posts
+can carry a sound file. Links in a Bluesky post become preview cards.
 
-**Manage** is a live planning workspace for campaigns and budgets — you type in the inputs,
-the totals recalculate.
+### Analytics
+
+Four views:
+
+- **Outreach CRM**: your sales pipeline from the Lead Gen Agent, as a board.
+- **Email**: opens, clicks and bounces for everything the app has sent.
+- **Bluesky**: your posts compared with a cohort of similar accounts.
+- **Mastodon**: how the posts on your account have done, read live from your server.
+
+### Manage
+
+Two trackers that recalculate as you type:
+
+- **Social Media Ads Tracker**: daily performance, campaigns, creatives, leads and sales, budget
+  against targets, and a dashboard that adds it all up.
+- **Influencer Outreach Tracker**: everyone you've contacted and where each conversation stands.
+
+### Community
 
 **Community** runs a Telegram community from inside the app. It is two chats, because
 Telegram shows every message in a chat to everyone in it and gives you no way to hide one post
@@ -343,11 +409,40 @@ contact, and slows down accounts that add lots of strangers. The app reports eac
 result individually and offers an invite link for the ones it can't add, rather than pretending
 it worked.
 
+### Align
+
+Give it something you made and it helps you find the people who would like it.
+
+- **Writing.** Upload a manuscript (TXT, Markdown, DOCX, PDF or EPUB). It drafts a profile of the
+  work for you to correct, then suggests the channels and communities where its readers are.
+- **Music.** Measures a song on your own computer with the bundled Essentia engine, then ranks
+  platforms and feedback communities for your style, release stage and goal. It never treats tempo
+  or key as proof of genre or demand. If you name one to three comparable artists, it looks up their
+  audiences in MusicBrainz and ListenBrainz; only the names are sent.
+- **Videos.** Compares your reel with public YouTube videos to look for copies. See
+  [coverage limits and scoring](docs/align-videos.md).
+- **Games.** Looks at a gameplay video and reports who might play it, which platforms fit, and
+  comparable games if you add a free IGDB key. See [the guide](docs/align-games.md).
+- **Visual Art.** Suggests labels for an image, which you can edit, then shows where that look is
+  discovered on Artsy and how people rated similar work in a public study. See
+  [the guide](docs/align-visual-art.md).
+
+Finished analyses can be used as evidence in **Buyer Persona**.
+
+### Distribute
+
 **Distribute** connects your publishing channels and pushes finished work out. Ten are built
 in (Bluesky, Mastodon, X, LinkedIn, Facebook, Instagram, Discord, Reddit, email, and Discord
 replies) and you can **add hundreds more yourself** — the engine ships with connectors for
 around 750 services, and the app can browse that catalogue and wire a new one up for you
 without writing any code.
+
+Send something now or schedule it. The send history shows the exact text, picture and any error for
+each post, and a failed send can be retried.
+
+**Cloud posting** is optional. Scheduled Bluesky and Mastodon posts can go out from a small Space in
+your own Hugging Face account, so they're published even when your computer is off. Set it up in
+**Settings → Cloud posting**.
 
 The **Distribution Calendar** shows scheduled posts alongside country and regional
 observances. Dates are displayed in your local time zone; see the
@@ -379,6 +474,50 @@ Reddit posts and Discord replies always pause for your approval before they go o
 deliberate: it's the line between automation that builds an audience and automation that
 reads as spam.
 
+### Security
+
+Checks websites you own for security problems and tells you how to fix each one. It is
+[SiteWarden](https://github.com/vivekchakraverty/sitewarden) built into the app: there's nothing
+else to install. **You have to prove a site is yours** before it can be scanned, with a DNS record
+or a meta tag. Websites you connected in Distribute are offered as suggestions.
+
+- **Quick scan** (seconds): HTTPS and certificate, security headers, cookies, outdated JavaScript
+  libraries, mixed content, exposed files such as `.git` and `.env`, and the DNS records that stop
+  others sending email in your name. You get a grade and a list of findings.
+- **Fixes**: each finding explains the risk and gives the exact settings for Nginx, Apache,
+  Cloudflare, WordPress and more. A report can be saved as HTML.
+- **Malware and blacklists**: Google Safe Browsing, VirusTotal and URLhaus, with your own free keys.
+- **Deep scan** (minutes): [Nuclei](https://github.com/projectdiscovery/nuclei) and an
+  [OWASP ZAP](https://www.zaproxy.org/) baseline, run on your computer. Nothing is downloaded until
+  you ask. The app installs Nuclei for you (about 140 MB with its templates). You install ZAP
+  yourself and the app finds it.
+- **Cloudflare protection**: connect your own free Cloudflare account to switch on HTTPS-only,
+  bot protection, security headers and login rate limiting. Each change can be undone.
+- **24/7 monitoring**: puts a small Worker in your Cloudflare account that watches uptime,
+  blacklists and new third-party scripts, and alerts you on Slack or Discord.
+- **Scheduled deep scans**: an optional agent on a free Oracle Cloud machine.
+
+The Cloudflare and Oracle features have been tested against simulated services, not yet against
+real accounts, so check each change in your own dashboard. Only scan sites you own or have
+written permission to test. A clean report doesn't guarantee a site is safe: this looks from the
+outside and doesn't replace a professional test.
+
+Coming from the standalone SiteWarden app? Export a `.swsettings` file there and import it under
+**Security → Backup & restore**. The same file works in both directions.
+
+### Across the whole app
+
+- **Workspaces.** Keep separate brands or clients apart. Each workspace has its own accounts,
+  Library, calendar, drafts and data. Switch from the *Connected accounts* menu.
+- **Library.** Everything you've generated, ready to reopen, edit and send on.
+- **Notification Center.** Failed generations and finished reports in one place.
+- **Scrap shelf.** A drawer on the right edge for text and pictures you're moving between tools.
+- **Send to.** Finished work goes from a creator to Engage or Distribute in one click.
+- **Backups.** Settings → Backups makes and restores copies of the app's databases, security scan
+  history included. Keep the copies private: they hold your data, and the Telegram bot token if you
+  use Community. Other saved keys aren't in them, so you'd re-enter those on a new computer.
+- **Updates.** The app tells you about new versions and downloads only when you say so.
+
 ---
 
 ## Where the data lives
@@ -405,6 +544,8 @@ your own machine.
 
 ## Checking it for security problems
 
+This is about the app's own code. To check your website, use the [Security](#security) screen.
+
 ```bash
 python scripts/security/scan.py
 ```
@@ -421,27 +562,6 @@ first; it tells you how for whichever one is missing.
 ## How it's built (in plain terms)
 
 Three pieces that talk to each other on your own machine:
-
-The Music tab runs the bundled Essentia WebAssembly engine inside the Electron app. It needs
-no separate service, API key, container, or download after installation. The build checks
-that the engine can analyze audio before making an installer.
-
-After song analysis, Align ranks documented music platforms and feedback communities using
-the artist's stated style, release stage, location, and goal. It links to the source for each
-route and does not treat tempo or key as proof of genre or audience demand. The source review
-and its maintenance notes are in [docs/align-music-audience-sources.md](docs/align-music-audience-sources.md).
-
-An optional listener research action uses one to three comparable artists entered by the
-musician. It looks up exact artist IDs in MusicBrainz, then shows aggregate ListenBrainz
-listener counts and nearby artist audiences. Only the artist names leave the app; the song
-audio stays local. The result is an exploratory audience lead, not a listener prediction.
-The tab links to cosine.club for manual soundalike research from a public song link.
-
-The Videos subtab compares an uploaded reel with public YouTube reference videos and checks
-for copies using frame fingerprints. The report shows footage similarities and public view
-counts; an optional YouTube link allows a direct comparison. A copy-spread score is unavailable
-until public copies and metrics are verified. See [docs/align-videos.md](docs/align-videos.md)
-for coverage limits and the scoring method.
 
 ```
 ┌─────────────────────────────┐
@@ -467,6 +587,8 @@ for coverage limits and the scoring method.
 - **AI models** are rented per use from Hugging Face, or run on a GPU via Modal.
 - **The publishing engine** runs in a container on your machine and holds the connections to
   your social accounts.
+- **Website security and music analysis** run inside the desktop app itself, with no extra service
+  to start.
 
 ---
 
@@ -504,6 +626,15 @@ Plain-language notes on each piece and why it's there.
 | **faster-whisper** | Turns speech into text, on your machine, for video tools. |
 | **FLUX.2 klein** | The image model behind brand visuals. |
 
+### Website security and audience analysis
+
+| Thing | What it is |
+| --- | --- |
+| **SiteWarden** | The security checks behind the Security screen, built into the app. |
+| **Nuclei** and **OWASP ZAP** | Optional deep scanners that run on your computer. |
+| **Cloudflare Workers** | Small programs on Cloudflare's network, used for 24/7 site monitoring in your account. |
+| **Essentia.js** | Measures music on your computer, with nothing uploaded. |
+
 ### Publishing and outreach
 
 | Thing | What it is |
@@ -520,16 +651,18 @@ Plain-language notes on each piece and why it's there.
 | --- | --- |
 | **yt-dlp** | Finds and fetches video. Runs from your own connection. |
 | **Piped** | A privacy-preserving front door to video search, used as a backup. |
-| **ffmpeg** | The universal video/audio tool — used to grab clean screenshots. |
+| **ffmpeg** | The universal video/audio tool — used to grab clean screenshots and prepare audio. |
 | **Overpass / OpenStreetMap** | Free map data, used to find local businesses. |
+| **Playwright + Chromium** | A browser the app can drive, used to see mockups and collect keyword data. |
 | **Google Trends, Hacker News, Wikipedia, RSS** | Free public signals for topic research. |
 
 ---
 
 ## Configuration reference
 
-Everything below is optional and starts empty. **The app ships with no defaults pointing at
-anyone else's account** — you deploy your own and point these at them.
+Everything below is optional. Apart from two defaults marked in the table, which make the Email
+Writer and blog links work out of the box, **nothing points at anyone else's account** — you deploy
+your own and point these at them.
 
 Set these in your environment, or in a `.env` file in `backend/`:
 
@@ -539,7 +672,7 @@ Set these in your environment, or in a `.env` file in `backend/`:
 | `BLOG_WRITER_SPACE` | Blog Writer | The Space you deployed, e.g. `you/blog-writer`. |
 | `TRANCO_MIRROR_URL` | Blog Writer links | Your deployment of `cloudflare/tranco-mirror`. Defaults to the repo owner's; if it can't be reached, the app falls back to tranco-list.eu. |
 | `BRAVE_SEARCH_API_KEY` | Blog Writer links (optional) | Uses Brave Search to find outbound-link candidates instead of DuckDuckGo's HTML page. |
-| `EMAIL_WRITER_SPACE` | Email Writer | Your email-model Space. |
+| `EMAIL_WRITER_SPACE` | Email Writer | Your email-model Space. Defaults to the repo owner's public one. |
 | `BRANDFORGE_SPACE` | Brand Studio | Your brand-model Space. Also settable in Settings. |
 | `MARKETING_PLAN_SPACE` | Marketing Plan | A Space that generates the whole plan — see [Generating plans on a Space](#generating-plans-on-a-space). Without it, plans are built on this machine as before. Also settable in Settings. |
 | `MARKETING_PLAN_RAG_DATASET` | Marketing Plan | A private Hugging Face Dataset holding the reference index — see [The reference index](#the-reference-index). Only used when plans are built locally. Without it, plans are still written, just without retrieval. |
@@ -547,8 +680,9 @@ Set these in your environment, or in a `.env` file in `backend/`:
 | `BRANDFORGE_MODEL` | Brand Studio on Modal | Your merged model repo. |
 | `BRANDFORGE_IMAGE_BUCKET` | Brand visuals | Your Hugging Face Bucket holding the image model. |
 
-Everything else — Bluesky, Mastodon, Tumblr, mail, Modal tokens, YouTube — is entered in the
-**Settings** screen and stored encrypted on your machine.
+Everything else — Bluesky, Mastodon, Tumblr, mail, Modal tokens, YouTube, Figma, IGDB, Google Ads
+— is entered in the **Settings** screen and stored encrypted on your machine. Keys for website
+security are entered on the **Security** screen, under *API keys*, and encrypted the same way.
 
 Tumblr is the one that takes four values rather than one, because its API is OAuth 1.0a:
 register an application at [tumblr.com/oauth/apps](https://www.tumblr.com/oauth/apps) for the
@@ -684,13 +818,15 @@ See [`healthmon/README.md`](healthmon/README.md).
 - **Nothing is sent anywhere you didn't connect.** Text goes to the AI provider you
   configured to have it written; posts go to the platforms you connected. There is no
   analytics service watching you and no account with the app's authors.
+- **Website scans run from your computer**, only against sites you've proved are yours. If you add
+  keys for malware checks, the site's address is sent to those services.
 - **The engine only listens locally.** It is not reachable from your network.
 
 ---
 
 ## Troubleshooting
 
-**"Something needs its own Space."** Three tools run models you deploy yourself. Deploy the
+**"Something needs its own Space."** Blog Writer and Brand Studio run models you deploy yourself. Deploy the
 Space and set the matching variable from the table above.
 
 **Publishing says the engine isn't running.** Open **Distribute → Start the engine**. First
@@ -700,6 +836,12 @@ and take the engine down with it.
 
 **A tool is slow the first time.** Free Hugging Face Spaces go to sleep when unused and take
 a minute to wake. That's normal, not a fault.
+
+**A site can't be verified in Security.** New DNS records can take a while to show up. Wait a few
+minutes and press *Verify* again, or use the meta tag instead.
+
+**A deep scan won't start.** Open **Security → Deep scanners** and install Nuclei, or point the app
+at your copy of ZAP. The quick scan needs neither.
 
 **Video tools fail to download.** Check `ffmpeg` is present in `resources/ffmpeg/`. It isn't
 committed to the repo because of its size and licence.
@@ -750,6 +892,23 @@ derivative work and must be GPLv3.** Worth confirming before you redistribute.
 | --- | --- | --- |
 | [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) (gyan.dev static build) | **GPL-3.0** | Bundled for DocuMaker and TutorialMaker. Distributors must provide the corresponding source for the exact binary shipped. |
 | [Essentia.js](https://github.com/MTG/essentia.js) 0.1.3 | **AGPL-3.0** | Bundled WebAssembly engine for local Music analysis. The full licence is shipped in `resources/essentia/LICENSE`. Keep the app and dependency source and build instructions available to recipients under the applicable terms. |
+
+### Built in from another project
+
+| Thing | Licence | What that means here |
+| --- | --- | --- |
+| [SiteWarden](https://github.com/vivekchakraverty/sitewarden) 0.4.0 | **MIT** | The Security screen, in `electron/src/main/sitewarden/`. Written by the same author. |
+
+### Downloaded only if you ask
+
+These aren't in the installer. The app fetches them from their official sources when you press
+install, and checks the download; ZAP you install yourself.
+
+| Thing | Licence | Used for |
+| --- | --- | --- |
+| [Nuclei](https://github.com/projectdiscovery/nuclei) and its templates | MIT | Deep scans |
+| [OWASP ZAP](https://www.zaproxy.org/) | Apache-2.0 | Deep scans |
+| [Eclipse Temurin](https://adoptium.net/) 21 JRE | GPL-2.0 with Classpath Exception | Runs ZAP if you have no Java |
 
 ### Services you run yourself
 

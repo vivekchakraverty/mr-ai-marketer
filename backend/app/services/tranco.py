@@ -27,6 +27,7 @@ import sqlite3
 import threading
 import time
 import zipfile
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -64,7 +65,7 @@ def _read_meta(path: Path) -> dict:
     if not path.exists():
         return {}
     try:
-        with sqlite3.connect(path) as conn:
+        with closing(sqlite3.connect(path)) as conn, conn:
             return dict(conn.execute("SELECT key, value FROM meta").fetchall())
     except sqlite3.Error:
         return {}
@@ -130,7 +131,9 @@ def build_index(zip_bytes: bytes, list_id: str, source: str, dest: Path | None =
 
     tmp = dest.with_suffix(".building")
     tmp.unlink(missing_ok=True)
-    with sqlite3.connect(tmp) as conn:
+    # `with sqlite3.connect()` only commits; without closing() the file stays open and Windows
+    # refuses the rename below.
+    with closing(sqlite3.connect(tmp)) as conn, conn:
         conn.execute("CREATE TABLE ranks (domain TEXT PRIMARY KEY, rank INTEGER NOT NULL) WITHOUT ROWID")
         conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
         # A domain listed twice keeps its better rank.
@@ -166,7 +169,7 @@ def ensure_index(max_age: float = MAX_AGE_SECONDS) -> bool:
             data, list_id, source = _download()
             if have and list_id and list_id == meta.get("list_id"):
                 # Same list as before: just restart the clock.
-                with sqlite3.connect(path) as conn:
+                with closing(sqlite3.connect(path)) as conn, conn:
                     conn.execute("UPDATE meta SET value=? WHERE key='built_epoch'", (str(int(time.time())),))
                 return True
             n = build_index(data, list_id, source, path)
@@ -226,7 +229,7 @@ def ranks(hosts: list[str]) -> dict[str, int]:
     if not path.exists():
         return {}
     out: dict[str, int] = {}
-    with sqlite3.connect(path) as conn:
+    with closing(sqlite3.connect(path)) as conn, conn:
         for host in dict.fromkeys(hosts):
             for name in _candidates(host):
                 row = conn.execute("SELECT rank FROM ranks WHERE domain=?", (name,)).fetchone()

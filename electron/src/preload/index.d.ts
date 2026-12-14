@@ -3,6 +3,7 @@ import type { AppSettings, SettingsPatch } from '../main/settingsStore'
 import type { DockerRuntimeStatus } from '../main/dockerRuntime'
 import type { UpdateState } from '../main/updater'
 import type { WorkspaceSnapshot } from '../main/workspaces'
+import type { SiteWardenApi } from '../shared/sitewarden'
 
 export interface DistributionStatus extends DockerRuntimeStatus {
   activepiecesRunning: boolean
@@ -59,5 +60,6 @@ declare global {
   interface Window {
     electron: ElectronAPI
     api: MrAiMarketerApi
+    sitewarden: SiteWardenApi
   }
 }

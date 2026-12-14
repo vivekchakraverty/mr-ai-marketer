@@ -68,6 +68,7 @@ export default function NavBar(): React.JSX.Element {
   const goManage = useAppStore((s) => s.goManage)
   const goCommunity = useAppStore((s) => s.goCommunity)
   const goDistribute = useAppStore((s) => s.goDistribute)
+  const goSecurity = useAppStore((s) => s.goSecurity)
   const goLibrary = useAppStore((s) => s.goLibrary)
   const goSettings = useAppStore((s) => s.goSettings)
 
@@ -130,6 +131,9 @@ export default function NavBar(): React.JSX.Element {
           </div>
           <div style={navStyle(route === 'distribute')} onClick={goDistribute}>
             Distribute
+          </div>
+          <div style={navStyle(route === 'security')} onClick={goSecurity}>
+            Security
           </div>
           <div style={navStyle(route === 'library')} onClick={goLibrary}>
             Library
