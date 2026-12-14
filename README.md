@@ -292,7 +292,7 @@ links. The links appear in both the article and the .docx.
 
 **Pictures (optional).** Choose one of 12 styles and 1–5 pictures: Photo, Cinematic, Flat
 vector, Editorial, Isometric, 3D render, Watercolour, Line art, Minimal, Retro poster, Paper cut or
-Anime. plans one picture for the opening and for evenly spread
+Anime. A small writing model plans one picture for the opening and for evenly spread
 sections. The pictures are drawn with free Hugging Face models (FLUX.1-schnell first, then
 FLUX.1-dev and SDXL), on **your own** Hugging Face token from Settings, so they use your free
 monthly inference credits. The token needs the "Make calls to Inference Providers"
