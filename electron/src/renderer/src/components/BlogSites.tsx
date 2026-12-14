@@ -1,77 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { blogPublisherApi, type BlogPost, type BlogSite } from '../api/blogPublisher'
 import { useAppStore } from '../state/store'
-import { card, label, primaryButton, secondaryButtonSmall, select, tag, textInput, textarea } from '../styles/styleKit'
-import BackendImage from './BackendImage'
+import { card, label, primaryButton, secondaryButtonSmall, select, tag } from '../styles/styleKit'
+import BlogPostFields from './BlogPostFields'
+import {
+  EMPTY_DRAFT,
+  Outcome,
+  PageLink,
+  STATUS_LABEL,
+  danger,
+  draftFromPost,
+  heading,
+  hint,
+  message,
+  problem,
+  readDraft,
+  when,
+  type Draft
+} from './blogShared'
 import BlogSiteModal from './BlogSiteModal'
-import MarkdownPanel from './MarkdownPanel'
 
 const POLL_INTERVAL_MS = 15000
 
 /** Library entries that are articles. The rest are posts, plans and pictures. */
 export const ARTICLE_TOOLS: readonly string[] = ['Blog', 'Guest', 'Tutorial', 'Docs']
 
-const STATUS_LABEL: Record<BlogPost['status'], string> = {
-  scheduled: 'Scheduled',
-  scheduled_remote: 'Scheduled in WordPress',
-  publishing: 'Publishing…',
-  published: 'Published',
-  failed: 'Failed',
-  cancelled: 'Cancelled'
-}
-
-interface Draft {
-  title: string
-  slug: string
-  markdown: string
-  excerpt: string
-  coverUrl: string
-  coverAlt: string
-  categories: string
-  tags: string
-  libraryItemId: string
-  /** Pictures made with the article, offered as a cover or to put in the text. */
-  images: string[]
-}
-
-const EMPTY_DRAFT: Draft = {
-  title: '',
-  slug: '',
-  markdown: '',
-  excerpt: '',
-  coverUrl: '',
-  coverAlt: '',
-  categories: '',
-  tags: '',
-  libraryItemId: '',
-  images: []
-}
-
-const hint = { font: "600 12px/1.55 'Quicksand'", color: 'var(--ink-faint)', marginTop: 5 } as const
-const heading = { font: "700 18px 'Kalam'", color: 'var(--ink)' } as const
-const problem = { font: "700 12.5px/1.5 'Quicksand'", color: 'var(--danger-ink)' } as const
-const danger = { ...secondaryButtonSmall, color: 'var(--danger-ink)' } as const
-const link = {
-  border: 0,
-  background: 'none',
-  padding: 0,
-  font: "700 12px 'Quicksand'",
-  color: 'var(--accent-deep)',
-  cursor: 'pointer'
-} as const
-
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-const list = (text: string): string[] =>
-  text
-    .split(',')
-    .map((t) => t.trim())
-    .filter(Boolean)
-const when = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
 export default function BlogSites(): React.JSX.Element {
   const library = useAppStore((s) => s.library)
   const draftItemId = useAppStore((s) => s.blogDraftItemId)
   const clearDraftItem = useAppStore((s) => s.clearBlogDraftItem)
+  const openSiteEditor = useAppStore((s) => s.openSiteEditor)
 
   const [sites, setSites] = useState<BlogSite[] | null>(null)
   const [posts, setPosts] = useState<BlogPost[]>([])
@@ -86,9 +44,6 @@ export default function BlogSites(): React.JSX.Element {
 
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [siteId, setSiteId] = useState('')
-  const [schedule, setSchedule] = useState(false)
-  const [scheduledAt, setScheduledAt] = useState('')
-  const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [composeError, setComposeError] = useState('')
   const [result, setResult] = useState<BlogPost | null>(null)
@@ -142,10 +97,6 @@ export default function BlogSites(): React.JSX.Element {
   const site = ready.find((s) => s.id === siteId) ?? ready[0] ?? null
   const articles = library.filter((i) => ARTICLE_TOOLS.includes(i.tool))
 
-  function set<K extends keyof Draft>(field: K, value: Draft[K]): void {
-    setDraft((current) => ({ ...current, [field]: value }))
-  }
-
   function noteSite(id: string, text: string): void {
     setSiteNotes((current) => ({ ...current, [id]: text }))
   }
@@ -178,38 +129,17 @@ export default function BlogSites(): React.JSX.Element {
     setComposeError('')
     setResult(null)
     if (!site) return
-    if (!draft.title.trim() || !draft.markdown.trim()) {
-      setComposeError('A post needs a title and some text.')
-      return
-    }
-    const time = new Date(scheduledAt)
-    if (schedule && Number.isNaN(time.getTime())) {
-      setComposeError('Pick a date and time, or untick “Schedule for later”.')
+    const input = readDraft(draft, site)
+    if (typeof input === 'string') {
+      setComposeError(input)
       return
     }
     setBusy(true)
     try {
-      const post = await blogPublisherApi.createPost({
-        siteId: site.id,
-        title: draft.title,
-        slug: draft.slug,
-        markdown: draft.markdown,
-        excerpt: draft.excerpt,
-        coverUrl: draft.coverUrl,
-        coverAlt: draft.coverAlt,
-        categories: site.kind === 'wordpress' ? list(draft.categories) : [],
-        tags: list(draft.tags),
-        libraryItemId: draft.libraryItemId || undefined,
-        scheduledAt: schedule ? time.toISOString() : undefined
-      })
+      const post = await blogPublisherApi.createPost(input)
       setResult(post)
       // A failed post keeps its text in the composer, where it can be put right.
-      if (post.status !== 'failed') {
-        setDraft(EMPTY_DRAFT)
-        setSchedule(false)
-        setScheduledAt('')
-        setPreview(false)
-      }
+      if (post.status !== 'failed') setDraft(EMPTY_DRAFT)
       void refresh()
     } catch (err) {
       setComposeError(message(err))
@@ -233,18 +163,7 @@ export default function BlogSites(): React.JSX.Element {
   }
 
   function editAsNew(post: BlogPost): void {
-    setDraft({
-      title: post.title,
-      slug: post.slug,
-      markdown: post.markdown,
-      excerpt: post.excerpt,
-      coverUrl: post.cover_url,
-      coverAlt: post.cover_alt,
-      categories: post.categories.join(', '),
-      tags: post.tags.join(', '),
-      libraryItemId: post.library_item_id ?? '',
-      images: post.cover_url ? [post.cover_url] : []
-    })
+    setDraft(draftFromPost(post))
     setSiteId(post.site_id)
     setResult(null)
     composer.current?.scrollIntoView({ behavior: 'smooth' })
@@ -325,8 +244,13 @@ export default function BlogSites(): React.JSX.Element {
                         {s.verifiedAt ? 'Check again' : 'Verify'}
                       </button>
                     )}
+                    {s.kind === 'html' && s.verifiedAt && s.hasSecret && (
+                      <button type="button" style={secondaryButtonSmall} onClick={() => openSiteEditor(s.id)}>
+                        Edit website
+                      </button>
+                    )}
                     <button type="button" style={secondaryButtonSmall} onClick={() => setEditing(s)}>
-                      Edit
+                      Connection
                     </button>
                     <button type="button" style={secondaryButtonSmall} onClick={() => setConfirming(s.id)}>
                       Remove
@@ -390,184 +314,7 @@ export default function BlogSites(): React.JSX.Element {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 12 }}>
-            <div style={{ flex: 2 }}>
-              <label style={label} htmlFor="post-title">
-                Title
-              </label>
-              <input id="post-title" value={draft.title} onChange={(e) => set('title', e.target.value)} style={textInput} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={label} htmlFor="post-slug">
-                Page address
-              </label>
-              <input
-                id="post-slug"
-                value={draft.slug}
-                onChange={(e) => set('slug', e.target.value)}
-                style={textInput}
-                placeholder="Made from the title"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <label style={label} htmlFor="post-body">
-                Text (Markdown)
-              </label>
-              <button type="button" style={link} onClick={() => setPreview(!preview)}>
-                {preview ? 'Edit' : 'Preview'}
-              </button>
-            </div>
-            {preview ? (
-              <div
-                style={{
-                  border: '2px solid var(--border)',
-                  borderRadius: 12,
-                  padding: '4px 18px 18px',
-                  maxHeight: 460,
-                  overflowY: 'auto'
-                }}
-              >
-                <MarkdownPanel markdown={draft.markdown} />
-              </div>
-            ) : (
-              <textarea
-                id="post-body"
-                rows={12}
-                value={draft.markdown}
-                onChange={(e) => set('markdown', e.target.value)}
-                style={{ ...textarea, resize: 'vertical' }}
-              />
-            )}
-          </div>
-
-          {draft.images.length > 0 && (
-            <div>
-              <div style={label}>Pictures</div>
-              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                {draft.images.map((url) => {
-                  const isCover = draft.coverUrl === url
-                  return (
-                    <div key={url} style={{ width: 150 }}>
-                      <BackendImage
-                        url={url}
-                        alt=""
-                        saveable={false}
-                        style={{
-                          width: 150,
-                          height: 94,
-                          objectFit: 'cover',
-                          display: 'block',
-                          borderRadius: 10,
-                          border: isCover ? '3px solid var(--accent)' : '2px solid var(--border)'
-                        }}
-                      />
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
-                        <button type="button" style={link} onClick={() => set('coverUrl', isCover ? '' : url)}>
-                          {isCover ? 'Cover ✓' : 'Use as cover'}
-                        </button>
-                        <button
-                          type="button"
-                          style={link}
-                          onClick={() => set('markdown', `${draft.markdown.trimEnd()}\n\n![](${encodeURI(url)})\n`)}
-                        >
-                          Add to text
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              {draft.coverUrl && (
-                <input
-                  aria-label="Cover description"
-                  value={draft.coverAlt}
-                  onChange={(e) => set('coverAlt', e.target.value)}
-                  style={{ ...textInput, marginTop: 10 }}
-                  placeholder="Describe the cover for people who can't see it (optional)"
-                />
-              )}
-            </div>
-          )}
-
-          <div>
-            <label style={label} htmlFor="post-excerpt">
-              Short description
-            </label>
-            <input
-              id="post-excerpt"
-              value={draft.excerpt}
-              maxLength={500}
-              onChange={(e) => set('excerpt', e.target.value)}
-              style={textInput}
-              placeholder="Shown in post lists. Made from the first lines if blank."
-            />
-          </div>
-
-          <div style={{ display: 'flex', gap: 12 }}>
-            {site?.kind === 'wordpress' && (
-              <div style={{ flex: 1 }}>
-                <label style={label} htmlFor="post-categories">
-                  Categories
-                </label>
-                <input
-                  id="post-categories"
-                  value={draft.categories}
-                  onChange={(e) => set('categories', e.target.value)}
-                  style={textInput}
-                  placeholder="News, Guides"
-                />
-              </div>
-            )}
-            <div style={{ flex: 1 }}>
-              <label style={label} htmlFor="post-tags">
-                Tags
-              </label>
-              <input
-                id="post-tags"
-                value={draft.tags}
-                onChange={(e) => set('tags', e.target.value)}
-                style={textInput}
-                placeholder="Separate with commas"
-              />
-              {site?.kind === 'html' && !site.config.template?.includes('{{tags}}') && (
-                <div style={hint}>The built-in design does not show tags. Your own page template can, with {'{{tags}}'}.</div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 10,
-                font: "700 13px 'Quicksand'",
-                color: 'var(--ink-muted)'
-              }}
-            >
-              <input type="checkbox" checked={schedule} onChange={(e) => setSchedule(e.target.checked)} />
-              Schedule for later
-            </label>
-            {schedule && (
-              <input
-                aria-label="Date and time"
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-                style={{ ...textInput, width: 'auto', marginLeft: 12 }}
-              />
-            )}
-            {schedule && site && (
-              <div style={hint}>
-                {site.kind === 'wordpress'
-                  ? 'WordPress holds the post and publishes it, even with this app closed.'
-                  : 'This app has to be open at that time. If it is closed, the post goes out the next time you open it.'}
-              </div>
-            )}
-          </div>
+          <BlogPostFields draft={draft} onChange={setDraft} site={site} />
 
           {composeError && (
             <div role="alert" style={problem}>
@@ -581,7 +328,7 @@ export default function BlogSites(): React.JSX.Element {
             disabled={busy || !site}
             onClick={() => void submit()}
           >
-            {busy ? (schedule ? 'Scheduling…' : 'Publishing…') : schedule ? 'Schedule post' : 'Publish now'}
+            {busy ? (draft.schedule ? 'Scheduling…' : 'Publishing…') : draft.schedule ? 'Schedule post' : 'Publish now'}
           </button>
 
           {result && <Outcome post={result} />}
@@ -596,7 +343,8 @@ export default function BlogSites(): React.JSX.Element {
             const waiting = post.status === 'scheduled' || post.status === 'scheduled_remote'
             const acting = actingOn === post.id
             const error = postErrors[post.id] || post.error
-            const siteName = sites?.find((s) => s.id === post.site_id)?.name ?? 'Removed site'
+            const postSite = sites?.find((s) => s.id === post.site_id)
+            const siteName = postSite?.name ?? 'Removed site'
             return (
               <div
                 key={post.id}
@@ -613,6 +361,11 @@ export default function BlogSites(): React.JSX.Element {
                     </div>
                   </div>
                   {post.remote_url && post.status === 'published' && <PageLink url={post.remote_url} />}
+                  {postSite?.kind === 'html' && (post.status === 'published' || post.status === 'scheduled') && (
+                    <button type="button" style={secondaryButtonSmall} onClick={() => openSiteEditor(post.site_id, post.id)}>
+                      Edit
+                    </button>
+                  )}
                   {post.status === 'failed' && (
                     <button
                       type="button"
@@ -689,32 +442,5 @@ function SiteState({ site, verifying }: { site: BlogSite; verifying: boolean }):
       />
       {text}
     </span>
-  )
-}
-
-function Outcome({ post }: { post: BlogPost }): React.JSX.Element {
-  if (post.status === 'failed') {
-    return (
-      <div role="alert" style={problem}>
-        {post.error}
-      </div>
-    )
-  }
-  return (
-    <div role="status" style={{ font: "700 13px/1.6 'Quicksand'", color: 'var(--ink)' }}>
-      {post.status === 'published'
-        ? 'Published. '
-        : `Scheduled${post.scheduled_at ? ` for ${when(post.scheduled_at)}` : ''}. `}
-      {post.notice || post.error}{' '}
-      {post.remote_url && post.status === 'published' && <PageLink url={post.remote_url} />}
-    </div>
-  )
-}
-
-function PageLink({ url }: { url: string }): React.JSX.Element {
-  return (
-    <button type="button" style={link} onClick={() => void window.api.openExternal(url)}>
-      Open page →
-    </button>
   )
 }

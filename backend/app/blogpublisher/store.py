@@ -15,6 +15,9 @@ from .. import db
 
 #: Posts that still have something left to do.
 ACTIVE = ("scheduled", "scheduled_remote", "publishing")
+#: Kept for undoing, but no longer what is on the site: an earlier version of a post that has
+#: been edited since, and a post that was taken down.
+PAST = ("replaced", "deleted")
 
 
 def now() -> str:
@@ -62,10 +65,29 @@ def initialize() -> None:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+            -- Copies of live files from before this app changed them; the bytes are in the
+            -- site-backups folder under the same id.
+            CREATE TABLE IF NOT EXISTS blog_backups (
+                id TEXT PRIMARY KEY,
+                batch TEXT NOT NULL,
+                site_url TEXT NOT NULL,
+                path TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                label TEXT NOT NULL,
+                meta_json TEXT NOT NULL DEFAULT '{}',
+                size INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_blog_backups_site ON blog_backups (site_url, path, created_at);
             CREATE INDEX IF NOT EXISTS idx_blog_posts_status ON blog_posts (status, scheduled_at);
             CREATE INDEX IF NOT EXISTS idx_blog_posts_site ON blog_posts (site_id, created_at DESC);
             """
         )
+        # An edit of a live post is its own row, published or scheduled like any other, and
+        # page_id is the page they share: the id of the post that first created it.
+        if "page_id" not in {r["name"] for r in conn.execute("PRAGMA table_info(blog_posts)")}:
+            conn.execute("ALTER TABLE blog_posts ADD COLUMN page_id TEXT")
+            conn.execute("UPDATE blog_posts SET page_id = id")
         # Only a process that died mid-publish leaves this behind. Retrying is safe: both
         # kinds of site recognise a post they already have by its id.
         conn.execute(
@@ -143,6 +165,7 @@ def add_post(**fields) -> dict:
         "updated_at": stamp,
         **fields,
     }
+    row["page_id"] = row.get("page_id") or row["id"]
     columns = ", ".join(row)
     with db._connect() as conn:
         conn.execute(
@@ -161,7 +184,7 @@ def list_posts(limit: int = 100) -> list[dict]:
     marks = ", ".join("?" for _ in ACTIVE)
     with db._connect() as conn:
         rows = conn.execute(
-            f"SELECT * FROM blog_posts ORDER BY status IN ({marks}) DESC, "
+            f"SELECT * FROM blog_posts WHERE status NOT IN {PAST} ORDER BY status IN ({marks}) DESC, "
             f"CASE WHEN status IN ({marks}) THEN scheduled_at END, updated_at DESC LIMIT ?",
             (*ACTIVE, *ACTIVE, limit),
         ).fetchall()
@@ -184,13 +207,58 @@ def active_count(site_id: str) -> int:
         ).fetchone()[0]
 
 
-def slug_taken(site_id: str, slug: str) -> bool:
+def slug_taken(site_id: str, slug: str, page_id: str = "") -> bool:
+    """Whether a post other than `page_id` has this address."""
     with db._connect() as conn:
         return conn.execute(
-            "SELECT 1 FROM blog_posts WHERE site_id = ? AND slug = ? "
+            "SELECT 1 FROM blog_posts WHERE site_id = ? AND slug = ? AND page_id != ? "
             "AND status IN ('scheduled', 'publishing', 'published') LIMIT 1",
-            (site_id, slug),
+            (site_id, slug, page_id),
         ).fetchone() is not None
+
+
+def live_posts(site_id: str) -> dict[str, dict]:
+    """page id -> the version of it that is on the site, as far as this computer knows."""
+    with db._connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM blog_posts WHERE site_id = ? AND status = 'published' ORDER BY published_at", (site_id,)
+        ).fetchall()
+        return {r["page_id"]: _post(r) for r in rows}
+
+
+def waiting_change(site_id: str, page_id: str) -> bool:
+    marks = ", ".join("?" for _ in ACTIVE)
+    with db._connect() as conn:
+        return conn.execute(
+            f"SELECT 1 FROM blog_posts WHERE site_id = ? AND page_id = ? AND status IN ({marks}) LIMIT 1",
+            (site_id, page_id, *ACTIVE),
+        ).fetchone() is not None
+
+
+def retire(site_id: str, page_id: str, status: str, keep: str = "") -> None:
+    """Every version of a page except `keep` stops counting as what is on the site."""
+    with db._connect() as conn:
+        conn.execute(
+            "UPDATE blog_posts SET status = ?, updated_at = ? "
+            "WHERE site_id = ? AND page_id = ? AND id != ? AND status IN ('published', 'failed')",
+            (status, now(), site_id, page_id, keep),
+        )
+
+
+def edit_post(post_id: str, expected: str, **fields) -> bool:
+    """Change a post's text and status together, only if it is still in `expected`. The
+    scheduler may be picking it up at this very moment."""
+    for name in ("categories", "tags"):
+        if name in fields:
+            fields[f"{name}_json"] = json.dumps(fields.pop(name))
+    fields["updated_at"] = now()
+    sets = ", ".join(f"{key} = :{key}" for key in fields)
+    with db._connect() as conn:
+        cursor = conn.execute(
+            f"UPDATE blog_posts SET {sets} WHERE id = :id AND status = :expected",
+            {**fields, "id": post_id, "expected": expected},
+        )
+        return cursor.rowcount > 0
 
 
 def update_post(post_id: str, **fields) -> dict | None:

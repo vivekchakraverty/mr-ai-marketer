@@ -42,22 +42,22 @@ def has_secret(site_id: str) -> bool:
     return bool(_secrets.get(site_id))
 
 
-def _secret(site: dict) -> str:
+def secret_for(site: dict) -> str:
     value = _secrets.get(site["id"])
     if not value:
         raise PublishError(f"The password or key for {site['name']} is not on this computer. Edit the site and enter it again.")
     return value
 
 
-def _lock(site_id: str) -> threading.Lock:
+def site_lock(site_id: str) -> threading.Lock:
     with _locks_guard:
         return _site_locks.setdefault(site_id, threading.Lock())
 
 
 def verify_site(site: dict) -> dict:
     """Returns {verified, detail, site}."""
-    secret = _secret(site)
-    with _lock(site["id"]):
+    secret = secret_for(site)
+    with site_lock(site["id"]):
         if site["kind"] == "wordpress":
             info = wordpress.verify(site, secret)
             config = {
@@ -89,12 +89,13 @@ def run(post: dict, *, scheduled: bool) -> dict:
             raise PublishError("This site is no longer connected.")
         if not site["verified_at"]:
             raise PublishError(f"Verify that you own {site['url']} before publishing to it.")
-        secret = _secret(site)
-        with _lock(site["id"]):
+        secret = secret_for(site)
+        with site_lock(site["id"]):
             if site["kind"] == "wordpress":
                 made = wordpress.publish(site, secret, post, when=post["scheduled_at"] if scheduled else None)
                 return _record_wordpress(post, made)
             made = html_site.publish(site, secret, post)
+            store.retire(site["id"], post["page_id"], "replaced", keep=post["id"])
         return store.update_post(
             post["id"], status="published", published_at=store.now(), remote_url=made["url"],
             notice=made["notice"] or None, error=None,
@@ -150,6 +151,27 @@ def submit(fields: dict) -> dict:
     return post
 
 
+def revise(post: dict, fields: dict) -> dict:
+    """Save an edited post and publish it, now or at `scheduled_at`.
+
+    One that has not gone out yet is changed where it is. A live one keeps its row and gets a
+    new one for the same page, so a scheduled edit that fails or is cancelled leaves both the
+    page and the record of what is on it alone.
+    """
+    if post["status"] not in ("published", "scheduled", "failed", "cancelled"):
+        raise PublishError("This post cannot be edited right now. Refresh the list and try again.")
+    if post["status"] != "scheduled" and store.waiting_change(post["site_id"], post["page_id"]):
+        raise PublishError("A change to this post is already scheduled. Edit or cancel that one first.")
+    if post["status"] == "published":
+        return submit({**fields, "site_id": post["site_id"], "page_id": post["page_id"]})
+    status = "scheduled" if fields.get("scheduled_at") else "publishing"
+    changes = {**fields, "status": status, "attempts": 0, "next_attempt_at": None, "error": None, "notice": None}
+    if not store.edit_post(post["id"], post["status"], **changes):
+        raise PublishError("This post was published or cancelled while you were editing it. Refresh the list.")
+    post = store.get_post(post["id"])
+    return post if status == "scheduled" else run(post, scheduled=False)
+
+
 def retry(post: dict) -> dict:
     if not store.move_post(post["id"], "failed", "publishing"):
         raise PublishError("Only a post that failed can be tried again.")
@@ -172,8 +194,8 @@ def cancel(post: dict) -> dict:
     site = store.get_site(post["site_id"])
     if not site:
         raise PublishError("This site is no longer connected. Cancel the post in WordPress.")
-    with _lock(site["id"]):
-        answer = wordpress.cancel(site, _secret(site), post)
+    with site_lock(site["id"]):
+        answer = wordpress.cancel(site, secret_for(site), post)
     updated = _record_wordpress(post, answer)
     if updated["status"] == "published":
         raise PublishError("WordPress had already published this post. Unpublish it there.")
@@ -209,7 +231,7 @@ def _check_remote(post: dict, now: datetime) -> None:
     if not site:
         return
     try:
-        answer = wordpress.status(site, _secret(site), post)
+        answer = wordpress.status(site, secret_for(site), post)
     except PublishError as err:
         store.update_post(post["id"], notice=f"WordPress is holding this post, but checking on it failed: {err}")
         return

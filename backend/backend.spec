@@ -63,6 +63,10 @@ hiddenimports = [
     "app.blogpublisher.html_site",
     "app.blogpublisher.wordpress",
     "app.blogpublisher.transports",
+    "app.blogpublisher.backups",
+    "app.blogpublisher.page_edit",
+    "app.blogpublisher.cms",
+    "app.routers.site_cms",
     # Imported only when an SFTP site is used.
     "paramiko",
     "app.routers.email_writer",

@@ -13,6 +13,9 @@ import io
 import posixpath
 import socket
 import ssl
+import stat
+from dataclasses import dataclass
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 import requests
@@ -23,6 +26,14 @@ _TIMEOUT = 30
 GITHUB_API = "https://api.github.com"
 
 
+@dataclass(frozen=True)
+class Entry:
+    name: str
+    is_folder: bool
+    size: int | None = None
+    modified: str | None = None
+
+
 class Transport:
     #: True when a written file only appears on the site after somebody else's build runs.
     deploys_later = False
@@ -31,6 +42,14 @@ class Transport:
         raise NotImplementedError
 
     def write(self, path: str, data: bytes) -> None:
+        raise NotImplementedError
+
+    def list(self, path: str) -> list[Entry] | None:
+        """What is directly inside a folder ("" is the web root). None when there is no such folder."""
+        raise NotImplementedError
+
+    def delete(self, path: str) -> None:
+        """Remove one file that is known to exist."""
         raise NotImplementedError
 
     def commit(self, message: str) -> None:
@@ -133,11 +152,71 @@ class FtpTransport(Transport):
         except ftplib.all_errors as err:
             raise PublishError(f"The FTP connection failed while saving {full}: {err}", transient=True) from err
 
+    def list(self, path: str) -> list[Entry] | None:
+        full = self._full(path).rstrip("/") or self.root
+        try:
+            try:
+                found = list(self.ftp.mlsd(full, facts=["type", "size", "modify"]))
+            except ftplib.error_perm as err:
+                if str(err)[:3] not in ("500", "501", "502", "504"):
+                    return None
+                return self._list_by_name(full)
+            return [
+                Entry(
+                    name, facts.get("type", "").lower() == "dir",
+                    int(facts["size"]) if facts.get("size", "").isdigit() else None, _mlsd_time(facts.get("modify", "")),
+                )
+                for name, facts in found
+                if facts.get("type", "").lower() not in ("cdir", "pdir") and name not in (".", "..")
+            ]
+        except ftplib.all_errors as err:
+            raise PublishError(
+                f"The FTP connection failed while listing {full or 'the site'}: {err}", transient=True
+            ) from err
+
+    def _list_by_name(self, full: str) -> list[Entry] | None:
+        """For servers older than MLSD, which only give names: a folder is what can be entered."""
+        try:
+            names = self.ftp.nlst(full) if full else self.ftp.nlst()
+        except ftplib.error_perm as err:
+            # Some answer 550 for an empty folder as well as for a missing one.
+            return [] if "no files" in str(err).lower() else None
+        home, found = self.ftp.pwd(), []
+        for name in dict.fromkeys(posixpath.basename(n.rstrip("/")) for n in names):
+            if name in ("", ".", ".."):
+                continue
+            is_folder = False
+            if not posixpath.splitext(name)[1]:
+                try:
+                    self.ftp.cwd(posixpath.join(full, name))
+                    is_folder = True
+                    self.ftp.cwd(home)
+                except ftplib.error_perm:
+                    pass
+            found.append(Entry(name, is_folder))
+        return found
+
+    def delete(self, path: str) -> None:
+        full = self._full(path)
+        try:
+            self.ftp.delete(full)
+        except ftplib.error_perm as err:
+            raise PublishError(f"The FTP server would not delete {full}: {err}") from err
+        except ftplib.all_errors as err:
+            raise PublishError(f"The FTP connection failed while deleting {full}: {err}", transient=True) from err
+
     def close(self) -> None:
         try:
             self.ftp.quit()
         except ftplib.all_errors:
             self.ftp.close()
+
+
+def _mlsd_time(raw: str) -> str | None:
+    try:
+        return datetime.strptime(raw[:14], "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc).isoformat()
+    except ValueError:
+        return None
 
 
 # --- SFTP -------------------------------------------------------------------
@@ -235,6 +314,32 @@ class SftpTransport(Transport):
         except (OSError, EOFError, self._ssh_error) as err:
             raise self._failed("save", full, err) from err
 
+    def list(self, path: str) -> list[Entry] | None:
+        full = self._full(path).rstrip("/") or self.root or "."
+        try:
+            found = []
+            for item in self.sftp.listdir_attr(full):
+                mode = item.st_mode or 0
+                if stat.S_ISLNK(mode):
+                    try:
+                        mode = self.sftp.stat(posixpath.join(full, item.filename)).st_mode or 0
+                    except FileNotFoundError:
+                        continue  # a link to nowhere
+                when = datetime.fromtimestamp(item.st_mtime, timezone.utc).isoformat() if item.st_mtime else None
+                found.append(Entry(item.filename, stat.S_ISDIR(mode), item.st_size, when))
+            return found
+        except FileNotFoundError:
+            return None
+        except (OSError, EOFError, self._ssh_error) as err:
+            raise self._failed("list", full, err) from err
+
+    def delete(self, path: str) -> None:
+        full = self._full(path)
+        try:
+            self.sftp.remove(full)
+        except (OSError, EOFError, self._ssh_error) as err:
+            raise self._failed("delete", full, err) from err
+
     def close(self) -> None:
         if self._transport is not None:
             self._transport.close()
@@ -250,7 +355,8 @@ class GithubTransport(Transport):
         self.root = (config.get("root") or "").strip("/")
         self.branch = config.get("branch") or "main"
         self.repo = config["repo"]
-        self._pending: dict[str, bytes] = {}
+        #: What the next commit changes. None is a deletion.
+        self._pending: dict[str, bytes | None] = {}
         self._session = requests.Session()
         self._session.headers.update(
             {
@@ -311,6 +417,22 @@ class GithubTransport(Transport):
     def write(self, path: str, data: bytes) -> None:
         self._pending[self._full(path)] = data
 
+    def list(self, path: str) -> list[Entry] | None:
+        full = self._full(path).strip("/")
+        response = self._call(
+            "GET", f"/contents/{quote(full)}" if full else "/contents", missing_ok=True, params={"ref": self.branch}
+        )
+        if response is None:
+            self._call("GET", f"/git/ref/heads/{quote(self.branch)}")  # see read()
+            return None
+        found = response.json()
+        if not isinstance(found, list):
+            return None  # a file, not a folder
+        return [Entry(i["name"], i["type"] == "dir", i.get("size")) for i in found]
+
+    def delete(self, path: str) -> None:
+        self._pending[self._full(path)] = None
+
     def commit(self, message: str) -> None:
         if not self._pending:
             return
@@ -318,6 +440,9 @@ class GithubTransport(Transport):
         base = self._call("GET", f"/git/commits/{head}").json()["tree"]["sha"]
         tree = []
         for path, data in self._pending.items():
+            if data is None:
+                tree.append({"path": path, "mode": "100644", "type": "blob", "sha": None})
+                continue
             blob = self._call(
                 "POST", "/git/blobs", json={"content": base64.b64encode(data).decode(), "encoding": "base64"}
             ).json()

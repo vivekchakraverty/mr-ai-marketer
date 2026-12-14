@@ -19,7 +19,7 @@ import pytest
 from app import config
 from app.blogpublisher import html_site, publisher, render, store, wordpress
 from app.blogpublisher.errors import PublishError
-from app.blogpublisher.transports import Transport
+from app.blogpublisher.transports import Entry, Transport
 
 KEY = "mraim_" + "ab" * 32
 
@@ -37,6 +37,19 @@ class FolderTransport(Transport):
         if self.fail_on and path.endswith(self.fail_on):
             raise PublishError("connection lost", transient=True)
         self.files[path] = data
+
+    def list(self, path):
+        prefix, found = f"{path}/" if path else "", {}
+        for name, data in self.files.items():
+            if name.startswith(prefix):
+                first, _, rest = name[len(prefix):].partition("/")
+                found[first] = Entry(first, bool(rest), None if rest else len(data))
+        return list(found.values()) or None
+
+    def delete(self, path):
+        if self.fail_on and path.endswith(self.fail_on):
+            raise PublishError("connection lost", transient=True)
+        del self.files[path]
 
 
 @pytest.fixture()
@@ -57,6 +70,7 @@ def web(app_db, monkeypatch, tmp_path):
     (outputs / "blog" / "run").mkdir(parents=True)
     (outputs / "blog" / "run" / "image_1.png").write_bytes(b"png-bytes")
     monkeypatch.setattr(config, "OUTPUTS_DIR", outputs)
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     return FolderTransport
 
 

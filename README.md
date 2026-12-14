@@ -332,7 +332,17 @@ observances. Dates are displayed in your local time zone; see the
 
 Nothing is published to a site until it is verified as yours. For an HTML site the app uploads a
 small file and reads it back from the public address; for WordPress the plugin and the app each
-prove they hold the same key. The app never overwrites a page it did not create.
+prove they hold the same key. Publishing never overwrites a page it did not create.
+
+**Distribute → Website editor** looks after what is already on a connected plain HTML site:
+
+* **Posts**: write, edit, preview in your site's own design, and delete. A new post or a change to a
+  live one can go out now or on the same schedule as Blog sites, and the blog's front page keeps up.
+* **Pages and pictures**: change a page's text, title, description and pictures without touching its
+  design, or edit its HTML. Start new pages from a copy of an existing one. Page edits are saved to
+  the site at once; only posts can be scheduled.
+* **Undo**: every file is copied to this computer before it is replaced or deleted, so a change can be
+  put back. The last 20 copies of each file are kept, and they are not part of a database backup.
 
 Reddit posts and Discord replies always pause for your approval before they go out. That's
 deliberate: it's the line between automation that builds an audience and automation that

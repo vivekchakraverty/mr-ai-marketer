@@ -30,6 +30,7 @@ from .routers import (
     viral_footprint,
     game_analysis,
     blog_publisher,
+    site_cms,
     blog_writer,
     community,
     community_account,
@@ -277,6 +278,7 @@ app.include_router(content_calendar.router)
 app.include_router(brand_forge.router)
 app.include_router(blog_writer.router)
 app.include_router(blog_publisher.router)
+app.include_router(site_cms.router)
 app.include_router(community.router)
 app.include_router(community_account.router)
 app.include_router(email_writer.router)

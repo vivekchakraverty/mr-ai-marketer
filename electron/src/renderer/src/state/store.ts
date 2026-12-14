@@ -67,6 +67,8 @@ export function withTags(draft: EngageHandoff): string {
 ${tags}` : body
 }
 
+export type DistributeView = 'channels' | 'sites' | 'editor'
+
 interface AppState {
   route: Route
   tool: Tool
@@ -114,8 +116,15 @@ interface AppState {
   goManage: () => void
   goCommunity: () => void
   goDistribute: () => void
-  distributeView: 'channels' | 'sites'
-  setDistributeView: (view: 'channels' | 'sites') => void
+  distributeView: DistributeView
+  setDistributeView: (view: DistributeView) => void
+  /** Where the website editor should open, cleared once it has. */
+  siteEditorTarget: { siteId: string; postId?: string } | null
+  openSiteEditor: (siteId: string, postId?: string) => void
+  clearSiteEditorTarget: () => void
+  /** site id -> the folder last looked at, so closing a page returns to it. */
+  siteEditorFolder: Record<string, string>
+  setSiteEditorFolder: (siteId: string, folder: string) => void
   /** A Library article on its way to the blog composer, cleared once it has been loaded. */
   blogDraftItemId: string | null
   openBlogPublisher: (libraryItemId: string) => void
@@ -235,6 +244,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   goDistribute: () => set({ route: 'distribute', tool: null, readerItem: null }),
   distributeView: 'channels',
   setDistributeView: (view) => set({ distributeView: view }),
+  siteEditorTarget: null,
+  openSiteEditor: (siteId, postId) => set({ distributeView: 'editor', siteEditorTarget: { siteId, postId } }),
+  clearSiteEditorTarget: () => set({ siteEditorTarget: null }),
+  siteEditorFolder: {},
+  setSiteEditorFolder: (siteId, folder) =>
+    set((s) => ({ siteEditorFolder: { ...s.siteEditorFolder, [siteId]: folder } })),
   blogDraftItemId: null,
   openBlogPublisher: (libraryItemId) =>
     set({ route: 'distribute', tool: null, readerItem: null, distributeView: 'sites', blogDraftItemId: libraryItemId }),

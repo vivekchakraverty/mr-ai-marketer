@@ -172,6 +172,17 @@ def index_page(site_name: str, entries: list[dict]) -> str:
     )
 
 
+def starter_page(site_name: str) -> str:
+    name = escape(site_name)
+    return (
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f'<title>New page</title>\n<meta name="description" content="">\n<style>\n{_STYLE}\n</style>\n</head>\n'
+        f'<body>\n<main>\n<a class="back" href="/">{name}</a>\n<h1>New page</h1>\n<p>Write something here.</p>\n'
+        "</main>\n</body>\n</html>\n"
+    )
+
+
 def update_index(existing: str, entries: list[dict]) -> str | None:
     """Replace the list between our two comments, touching nothing else.
 

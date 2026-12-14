@@ -17,11 +17,13 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable
 from urllib.parse import quote, urlsplit
 
 import requests
 
-from . import render
+from . import render, store
+from .backups import Recorded
 from .errors import PublishError
 from .transports import Transport, open_transport
 
@@ -110,17 +112,86 @@ def _image_name(path: Path, used: set[str]) -> str:
     return name
 
 
+def open_site(site: dict, secret: str, kind: str, label: str) -> Recorded:
+    """Every change to a site goes through here, so every file it replaces is kept first."""
+    return Recorded(open_transport(site["config"], secret), site, kind, label)
+
+
+def blog_path(site: dict, name: str = "") -> str:
+    return _join(site["config"].get("blogPath") or "", name)
+
+
+def compose(site: dict, post: dict, place: Callable[..., str], date_iso: str, date_text: str) -> str:
+    """The whole page. `place` is given each local picture and answers with its address."""
+    content = render.body_html(post["markdown"], post["title"], place)
+    cover = cover_url = ""
+    if post["cover_url"]:
+        relative = place(render.local_image(post["cover_url"]))
+        cover_url = relative if relative.startswith("data:") else public_url(site, blog_path(site, relative))
+        cover = f'<img src="{relative}" alt="{render.escape(post["cover_alt"], quote=True)}">'
+    blog = blog_path(site)
+    return render.page_html(
+        site["config"].get("template") or render.DEFAULT_TEMPLATE,
+        {
+            "title": post["title"],
+            "content": content,
+            "description": post["excerpt"] or render.plain_excerpt(post["markdown"], post["title"]),
+            "date": date_text,
+            "date_iso": date_iso,
+            "url": public_url(site, blog_path(site, f"{post['slug']}.html")),
+            "blog_url": public_url(site, blog + "/") if blog else site["url"] + "/",
+            "site_name": site["name"],
+            "cover": cover,
+            "cover_url": cover_url,
+            "tags": ", ".join(post["tags"]),
+        },
+        post["page_id"],
+    )
+
+
+def today() -> tuple[str, str]:
+    stamp = datetime.now(timezone.utc)
+    local = stamp.astimezone()
+    return stamp.isoformat(timespec="seconds"), f"{local.day} {local:%B %Y}"
+
+
+def read_listing(site: dict, remote: Transport) -> list[dict]:
+    path = blog_path(site, MANIFEST)
+    return render.parse_manifest(remote.read(path), path)
+
+
+def write_listing(site: dict, remote: Transport, entries: list[dict]) -> str:
+    """Store the list of posts and show it on the blog's front page. Returns a note, if any."""
+    entries = sorted(entries, key=lambda e: e["date"], reverse=True)
+    remote.write(blog_path(site, MANIFEST), (json.dumps(entries, indent=1, ensure_ascii=False) + "\n").encode())
+    index_path = blog_path(site, "index.html")
+    index = remote.read(index_path)
+    if index is None:
+        remote.write(index_path, render.index_page(site["name"], entries).encode())
+        return ""
+    try:
+        updated = render.update_index(index.decode("utf-8"), entries)
+    except UnicodeDecodeError:
+        updated = None  # not UTF-8; rewriting it would garble the rest of the page
+    if updated is None:
+        return (
+            f"{public_url(site, index_path)} is your own page, so its list of posts was not changed. To have posts "
+            f"listed there, put {render.LIST_START} and {render.LIST_END} where the list should go."
+        )
+    remote.write(index_path, updated.encode())
+    return ""
+
+
 def publish(site: dict, secret: str, post: dict) -> dict:
     """Returns {url, notice}. Safe to repeat for the same post."""
-    with open_transport(site["config"], secret) as remote:
+    with open_site(site, secret, "post", f"Published “{post['title']}”") as remote:
         return _publish(site, remote, post)
 
 
-def _publish(site: dict, remote: Transport, post: dict) -> dict:
-    config = site["config"]
-    blog, slug = config.get("blogPath") or "", post["slug"]
-    page_path, manifest_path = _join(blog, f"{slug}.html"), _join(blog, MANIFEST)
-    marker = render.post_marker(post["id"])
+def _publish(site: dict, remote: Recorded, post: dict) -> dict:
+    slug, page_id = post["slug"], post["page_id"]
+    page_path = blog_path(site, f"{slug}.html")
+    marker = render.post_marker(page_id)
 
     # Everything that can refuse does so before the first write.
     existing = remote.read(page_path)
@@ -129,7 +200,7 @@ def _publish(site: dict, remote: Transport, post: dict) -> dict:
             f"{public_url(site, page_path)} already exists and is not this post, so it was left alone. "
             "Change the post's address and publish again."
         )
-    entries = render.parse_manifest(remote.read(manifest_path), manifest_path)
+    entries = read_listing(site, remote)
 
     placed: dict[Path, str] = {}
     used: set[str] = set()
@@ -139,80 +210,34 @@ def _publish(site: dict, remote: Transport, post: dict) -> dict:
             placed[path] = f"images/{slug}/{_image_name(path, used)}"
         return placed[path]
 
-    content = render.body_html(post["markdown"], post["title"], place)
-    cover = cover_url = ""
-    if post["cover_url"]:
-        relative = place(render.local_image(post["cover_url"]))
-        cover_url = public_url(site, _join(blog, relative))
-        cover = f'<img src="{relative}" alt="{render.escape(post["cover_alt"], quote=True)}">'
-
-    previous = next((e for e in entries if e["id"] == post["id"]), None)
-    stamp = datetime.now(timezone.utc)
-    date_iso = previous["date"] if previous else stamp.isoformat(timespec="seconds")
-    local = datetime.fromisoformat(date_iso).astimezone()
-    date_text = previous["date_text"] if previous else f"{local.day} {local:%B %Y}"
-    excerpt = post["excerpt"] or render.plain_excerpt(post["markdown"], post["title"])
+    previous = next((e for e in entries if e["id"] == page_id), None)
+    date_iso, date_text = (previous["date"], previous["date_text"]) if previous else today()
     url = public_url(site, page_path)
-
-    page = render.page_html(
-        config.get("template") or render.DEFAULT_TEMPLATE,
-        {
-            "title": post["title"],
-            "content": content,
-            "description": excerpt,
-            "date": date_text,
-            "date_iso": date_iso,
-            "url": url,
-            "blog_url": public_url(site, blog + "/") if blog else site["url"] + "/",
-            "site_name": site["name"],
-            "cover": cover,
-            "cover_url": cover_url,
-            "tags": ", ".join(post["tags"]),
-        },
-        post["id"],
-    )
+    page = compose(site, post, place, date_iso, date_text)
+    live = store.live_posts(site["id"]).get(page_id)
+    remote.meta = {"page_id": page_id, "entry": previous, "post_id": live["id"] if live else None}
 
     for path, relative in placed.items():
-        remote.write(_join(blog, relative), path.read_bytes())
+        remote.write(blog_path(site, relative), path.read_bytes())
     remote.write(page_path, page.encode())
 
     entry = {
-        "id": post["id"], "slug": slug, "title": post["title"], "excerpt": excerpt,
+        "id": page_id, "slug": slug, "title": post["title"],
+        "excerpt": post["excerpt"] or render.plain_excerpt(post["markdown"], post["title"]),
         "date": date_iso, "date_text": date_text,
     }
-    entries = sorted(
-        [entry, *(e for e in entries if e["id"] != post["id"])], key=lambda e: e["date"], reverse=True
-    )
-    remote.write(manifest_path, (json.dumps(entries, indent=1, ensure_ascii=False) + "\n").encode())
-
-    notices = []
-    index_path = _join(blog, "index.html")
-    index = remote.read(index_path)
-    if index is None:
-        remote.write(index_path, render.index_page(site["name"], entries).encode())
-    else:
-        try:
-            updated = render.update_index(index.decode("utf-8"), entries)
-        except UnicodeDecodeError:
-            updated = None  # not UTF-8; rewriting it would garble the rest of the page
-        if updated is None:
-            notices.append(
-                f"{public_url(site, index_path)} is your own page, so the post was not added to it. To have posts "
-                f"listed there, put {render.LIST_START} and {render.LIST_END} where the list should go."
-            )
-        else:
-            remote.write(index_path, updated.encode())
+    notices = [write_listing(site, remote, [entry, *(e for e in entries if e["id"] != page_id)])]
     remote.commit(f"Publish “{post['title']}”")
 
     # The files are in place whatever this says, so a failed look is a note and not a failure.
     try:
-        live = marker in (_fetch(url) or "")
+        visible = marker in (_fetch(url) or "")
     except PublishError:
-        live = False
-    if not live:
+        visible = False
+    if not visible:
         notices.append(
             "Your site deploys from GitHub, so the page should appear in a minute or two."
             if remote.deploys_later
             else "The page was uploaded but did not show up when checked. A cache may need a few minutes."
         )
-    return {"url": url, "notice": " ".join(notices)}
+    return {"url": url, "notice": " ".join(filter(None, notices))}

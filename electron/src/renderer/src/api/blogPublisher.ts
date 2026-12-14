@@ -28,6 +28,8 @@ export interface BlogSite {
 
 export interface BlogPost {
   id: string
+  /** The page this is a version of: the id of the post that first created it. */
+  page_id: string
   site_id: string
   library_item_id: string | null
   title: string
@@ -38,7 +40,7 @@ export interface BlogPost {
   cover_alt: string
   categories: string[]
   tags: string[]
-  status: 'scheduled' | 'scheduled_remote' | 'publishing' | 'published' | 'failed' | 'cancelled'
+  status: 'scheduled' | 'scheduled_remote' | 'publishing' | 'published' | 'failed' | 'cancelled' | 'replaced' | 'deleted'
   scheduled_at: string | null
   published_at: string | null
   remote_url: string | null
@@ -79,14 +81,16 @@ export interface LibraryDraft {
 
 // Errors are thrown, not sent to the app-wide popup: each one belongs beside the form or the
 // post it is about.
-async function call(path: string, method = 'GET', body?: unknown): Promise<Response> {
-  const response = await fetch(`${backendUrl}/blog-publisher${path}`, {
+export async function request(path: string, method = 'GET', body?: unknown): Promise<Response> {
+  const isForm = body instanceof FormData
+  const response = await fetch(`${backendUrl}${path}`, {
     method,
     headers: {
       ...(window.api?.apiToken ? { 'X-MRAIM-Token': window.api.apiToken } : {}),
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+      // A form names its own type, with the boundary only the browser knows.
+      ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' })
     },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body)
   })
   if (!response.ok) {
     const payload = (await response.json().catch(() => ({}))) as { detail?: unknown }
@@ -100,7 +104,7 @@ async function call(path: string, method = 'GET', body?: unknown): Promise<Respo
 }
 
 async function json<T>(path: string, method?: string, body?: unknown): Promise<T> {
-  return (await call(path, method, body)).json() as Promise<T>
+  return (await request(`/blog-publisher${path}`, method, body)).json() as Promise<T>
 }
 
 /** The encrypted copy. The backend keeps its own in memory and loses it when the app closes. */
@@ -130,6 +134,10 @@ export const blogPublisherApi = {
     json(`/sites/${id}/verify`, 'POST'),
 
   posts: async (): Promise<BlogPost[]> => (await json<{ posts: BlogPost[] }>('/posts')).posts,
+  post: async (id: string): Promise<BlogPost> => (await json<{ post: BlogPost }>(`/posts/${id}`)).post,
+  /** Publishes the changed post again, at once or at `scheduledAt`. HTML sites only. */
+  editPost: async (id: string, input: PostInput): Promise<BlogPost> =>
+    (await json<{ post: BlogPost }>(`/posts/${id}`, 'PUT', input)).post,
   createPost: async (input: PostInput): Promise<BlogPost> =>
     (await json<{ post: BlogPost }>('/posts', 'POST', input)).post,
   cancelPost: async (id: string): Promise<BlogPost> =>
@@ -141,7 +149,7 @@ export const blogPublisherApi = {
 
   /** Asks where to save the bundled WordPress plugin. False if the person cancelled. */
   savePlugin: async (): Promise<boolean> => {
-    const bytes = new Uint8Array(await (await call('/wordpress-plugin')).arrayBuffer())
+    const bytes = new Uint8Array(await (await request('/blog-publisher/wordpress-plugin')).arrayBuffer())
     return window.api.saveBytes('mr-ai-marketer-publisher.zip', bytes)
   }
 }

@@ -23,13 +23,14 @@ import DistributionCalendar from '../components/DistributionCalendar'
 import { cloudSpaceStatus, type CloudSpaceStatus } from '../api/client'
 import MailComposer from '../components/MailComposer'
 import SegmentedControl from '../components/SegmentedControl'
+import SiteEditor from '../components/SiteEditor'
 import {
   BROADCAST_CHANNELS,
   COMMUNITY_CHANNELS,
   PLATFORM_SETUP_GUIDES,
   type PlatformSetupGuide
 } from '../state/platformSetupGuides'
-import { useAppStore } from '../state/store'
+import { useAppStore, type DistributeView } from '../state/store'
 import { secondaryButtonSmall, tag } from '../styles/styleKit'
 
 const POLL_INTERVAL_MS = 15000
@@ -133,7 +134,7 @@ function ChannelCard({
   )
 }
 
-const VIEWS = { channels: 'Channels', sites: 'Blog sites' } as const
+const VIEWS: Record<DistributeView, string> = { channels: 'Channels', sites: 'Blog sites', editor: 'Website editor' }
 
 export default function Distribute(): React.JSX.Element {
   const view = useAppStore((s) => s.distributeView)
@@ -158,15 +159,20 @@ export default function Distribute(): React.JSX.Element {
         <div style={{ font: "700 30px 'Kalam'", color: 'var(--ink)', marginTop: 6 }}>Yeet it to every channel</div>
       </div>
 
-      <div style={{ maxWidth: 280, marginBottom: 24 }}>
+      <div style={{ maxWidth: 420, marginBottom: 24 }}>
         <SegmentedControl
           options={Object.values(VIEWS)}
           value={VIEWS[view]}
-          onChange={(v) => setView(v === VIEWS.sites ? 'sites' : 'channels')}
+          onChange={(label) => {
+            const next = (Object.keys(VIEWS) as DistributeView[]).find((v) => VIEWS[v] === label)
+            if (next) setView(next)
+          }}
         />
       </div>
 
-      {view === 'sites' ? <BlogSites /> : <Channels />}
+      {view === 'channels' && <Channels />}
+      {view === 'sites' && <BlogSites />}
+      {view === 'editor' && <SiteEditor />}
     </div>
   )
 }

@@ -223,21 +223,21 @@ def list_posts() -> dict:
     return {"posts": store.list_posts()}
 
 
-@router.post("/posts")
-def create_post(body: PostRequest) -> dict:
-    site = _site_or_404(body.siteId)
+def _post_fields(site: dict, body: PostRequest, existing: Optional[dict] = None) -> dict:
     if not site["verified_at"]:
         raise HTTPException(status_code=400, detail=f"Verify that you own {site['url']} before publishing to it.")
     title, markdown = body.title.strip(), body.markdown.strip()
     if not title or not markdown:
         raise HTTPException(status_code=400, detail="A post needs a title and some text.")
     slug = render.slugify(body.slug or title)
+    if existing and (existing["status"] == "published" or existing["page_id"] != existing["id"]):
+        slug = existing["slug"]  # links to it are already out there
     if not slug and site["kind"] == "html":
         raise HTTPException(status_code=400, detail="Enter a page address using letters or numbers.")
     if site["kind"] == "html":
         if slug == "index":
             raise HTTPException(status_code=400, detail="“index” is the blog's front page. Pick another page address.")
-        if store.slug_taken(site["id"], slug):
+        if store.slug_taken(site["id"], slug, existing["page_id"] if existing else ""):
             raise HTTPException(status_code=409, detail=f"Another post on this site already uses “{slug}”. Pick another page address.")
     if body.coverUrl and not body.coverUrl.startswith("/outputs/"):
         raise HTTPException(status_code=400, detail="The cover has to be an image made or saved in this app.")
@@ -249,15 +249,18 @@ def create_post(body: PostRequest) -> dict:
         render.body_html(markdown, title, lambda path, _alt: path.name)
     except PublishError as err:
         raise _refuse(err) from err
-    post = publisher.submit(
-        {
-            "site_id": site["id"], "library_item_id": body.libraryItemId, "title": title, "slug": slug,
-            "markdown": markdown, "excerpt": body.excerpt.strip(), "cover_url": body.coverUrl,
-            "cover_alt": body.coverAlt.strip(), "categories": _labels(body.categories), "tags": _labels(body.tags),
-            "scheduled_at": scheduled_at,
-        }
-    )
-    return {"post": post}
+    return {
+        "library_item_id": body.libraryItemId, "title": title, "slug": slug,
+        "markdown": markdown, "excerpt": body.excerpt.strip(), "cover_url": body.coverUrl,
+        "cover_alt": body.coverAlt.strip(), "categories": _labels(body.categories), "tags": _labels(body.tags),
+        "scheduled_at": scheduled_at,
+    }
+
+
+@router.post("/posts")
+def create_post(body: PostRequest) -> dict:
+    site = _site_or_404(body.siteId)
+    return {"post": publisher.submit({"site_id": site["id"], **_post_fields(site, body)})}
 
 
 def _post_or_404(post_id: str) -> dict:
@@ -265,6 +268,24 @@ def _post_or_404(post_id: str) -> dict:
     if not post:
         raise HTTPException(status_code=404, detail="That post was not found.")
     return post
+
+
+@router.get("/posts/{post_id}")
+def read_post(post_id: str) -> dict:
+    return {"post": _post_or_404(post_id)}
+
+
+@router.put("/posts/{post_id}")
+def edit_post(post_id: str, body: PostRequest) -> dict:
+    """Change a post and publish it again, now or on the schedule."""
+    post = _post_or_404(post_id)
+    site = _site_or_404(post["site_id"])
+    if site["kind"] != "html":
+        raise HTTPException(status_code=400, detail="This post is in WordPress. Edit it there.")
+    try:
+        return {"post": publisher.revise(post, _post_fields(site, body, post))}
+    except PublishError as err:
+        raise _refuse(err) from err
 
 
 @router.post("/posts/{post_id}/cancel")
