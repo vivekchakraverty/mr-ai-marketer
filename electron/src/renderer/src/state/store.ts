@@ -6,6 +6,7 @@ import {
   DEFAULT_EMAIL_FIELDS,
   DEFAULT_VIDEO_FIELDS,
   DEFAULT_CAPTION_FIELDS,
+  DEFAULT_WEBSITE_FIELDS,
   DEFAULT_SOCIAL_FIELDS,
   DEFAULT_GUEST_FIELDS,
   DEFAULT_MASTODON_FIELDS,
@@ -17,6 +18,7 @@ import {
   type EmailFields,
   type VideoFields,
   type CaptionFields,
+  type WebsiteFields,
   type GuestFields,
   type LibraryItem,
   type MastodonFields,
@@ -105,6 +107,7 @@ interface AppState {
     email: EmailFields
     video: VideoFields
     caption: CaptionFields
+    website: WebsiteFields
   }
 
   goHome: () => void
@@ -148,6 +151,7 @@ interface AppState {
   setEmailField: <K extends keyof EmailFields>(field: K, value: EmailFields[K]) => void
   setVideoField: <K extends keyof VideoFields>(field: K, value: VideoFields[K]) => void
   setCaptionField: <K extends keyof CaptionFields>(field: K, value: CaptionFields[K]) => void
+  setWebsiteField: <K extends keyof WebsiteFields>(field: K, value: WebsiteFields[K]) => void
 
   setHfStatus: (connected: boolean, username: string | null) => void
   setHfChecked: (checked: boolean) => void
@@ -231,7 +235,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     tumblr: DEFAULT_TUMBLR_FIELDS,
     email: DEFAULT_EMAIL_FIELDS,
     video: DEFAULT_VIDEO_FIELDS,
-    caption: DEFAULT_CAPTION_FIELDS
+    caption: DEFAULT_CAPTION_FIELDS,
+    website: DEFAULT_WEBSITE_FIELDS
   },
 
   goHome: () => set({ route: 'home', tool: null, readerItem: null }),
@@ -288,6 +293,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((s) => ({ fields: { ...s.fields, video: { ...s.fields.video, [field]: value } } })),
   setCaptionField: (field, value) =>
     set((s) => ({ fields: { ...s.fields, caption: { ...s.fields.caption, [field]: value } } })),
+  setWebsiteField: (field, value) =>
+    set((s) => ({ fields: { ...s.fields, website: { ...s.fields.website, [field]: value } } })),
 
   setHfStatus: (connected, username) => set({ hfConnected: connected, hfUsername: username }),
   setHfChecked: (checked) => set({ hfChecked: checked }),

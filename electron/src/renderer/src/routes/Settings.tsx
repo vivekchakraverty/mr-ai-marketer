@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DeploySpaceButton from '../components/DeploySpaceButton'
 import {
   getLeadgenSchema,
   getModalStatus,
@@ -889,7 +890,7 @@ export default function Settings(): React.JSX.Element {
           </Section>
 
           <Section
-            title="Blog Writer and Email Writer Spaces"
+            title="Writer Spaces"
             optional
             blurb="Each of these tools generates on a Hugging Face Space you deploy yourself — see the README for how. There are deliberately no defaults: a shared id would send your generation traffic to somebody else's account. Until one is set, that tool refuses with an explanation rather than pretending to work. The backend reads these when it starts, so restart the app after saving."
             accent="var(--tool-create)"
@@ -924,6 +925,32 @@ export default function Settings(): React.JSX.Element {
                   placeholder="owner/space-name or https://owner-space-name.hf.space"
                   style={textInput}
                 />
+              </div>
+              <div>
+                <label style={label}>Website Builder Space (ZeroGPU)</label>
+                <input
+                  type="text"
+                  value={settings.writerSpaces.websiteBuilder}
+                  onChange={(e) =>
+                    setSettings((s) => ({
+                      ...s,
+                      writerSpaces: { ...s.writerSpaces, websiteBuilder: e.target.value }
+                    }))
+                  }
+                  placeholder="owner/space-name — or let the button below create it"
+                  style={textInput}
+                />
+                <div style={{ marginTop: 8 }}>
+                  <DeploySpaceButton
+                    spaceKey="website-builder"
+                    currentSpaceId={settings.writerSpaces.websiteBuilder}
+                    onSpaceId={(id) => {
+                      setSettings((s) => ({ ...s, writerSpaces: { ...s.writerSpaces, websiteBuilder: id } }))
+                      void window.api.settings.setAll({ writerSpaces: { websiteBuilder: id } })
+                    }}
+                    compact
+                  />
+                </div>
               </div>
             </div>
           </Section>

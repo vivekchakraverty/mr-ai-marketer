@@ -131,7 +131,7 @@ export default function CreateHub(): React.JSX.Element {
           index="12"
           icon="website"
           title="Website Builder"
-          description="Hand it an HTML mockup, a Claude Design or a Figma link; get back clean, responsive code you can ship."
+          description="Turn a design into code, or pick one of 24 tried layouts and have the page written for you."
           onClick={() => openTool('website')}
         />
       </div>

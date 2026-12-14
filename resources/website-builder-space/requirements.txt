@@ -1,0 +1,5 @@
+# `spaces` is deliberately absent: the Space platform pins its own version, and a second pin
+# here makes the build fail to resolve.
+torch==2.8.0
+transformers==4.57.1
+accelerate==1.10.1

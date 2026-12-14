@@ -122,6 +122,18 @@ export interface CaptionFields {
   headline: string
 }
 
+export interface WebsiteFields {
+  businessName: string
+  description: string
+  audience: string
+  /** The page's main call to action. */
+  goal: string
+  style: string
+  brandVoiceId: string
+  /** A preset from the layout catalog, or 'custom' to have the sections proposed and edit freely. */
+  layoutId: string
+}
+
 export interface VideoFields {
   topic: string
   niche: string
@@ -246,6 +258,16 @@ export const DEFAULT_DOCU_FIELDS: DocuFields = {
 
 export const DEFAULT_EMAIL_FIELDS: EmailFields = {
   instruction: ''
+}
+
+export const DEFAULT_WEBSITE_FIELDS: WebsiteFields = {
+  businessName: '',
+  description: '',
+  audience: '',
+  goal: '',
+  style: 'clean, modern, friendly',
+  brandVoiceId: '',
+  layoutId: 'company'
 }
 
 export const DEFAULT_CAPTION_FIELDS: CaptionFields = {

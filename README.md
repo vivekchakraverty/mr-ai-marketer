@@ -310,7 +310,9 @@ The Tranco list is served from a Cloudflare Worker (`cloudflare/tranco-mirror/`)
 a daily copy in R2. The app downloads it about once a week into a local index, so lookups
 never depend on tranco-list.eu being up.
 
-**Website Builder.** Turns a design into website code you can deploy. It accepts:
+**Website Builder.** Makes a website you can host anywhere, from either of two starting points.
+
+*From a design* turns a design into website code. It accepts:
 
 - an HTML mockup: an `.html` file, a `.zip` with its CSS, images and fonts, or a public link
 - a Claude Design mockup: its HTML or `.zip` export, or a public share link
@@ -324,6 +326,18 @@ then Qwen2.5-VL, then Gemma 3) writes semantic, responsive, accessible HTML + CS
 Tailwind. If no vision model is available, coding models are used. You get a live
 preview at desktop, tablet and mobile widths, the design side by side, the code, a
 downloadable `.zip`, and a box to ask for changes.
+
+*From a layout* (prototype) writes a landing page from a description of your business. Pick one of
+**24 layouts** based on usability research, such as SaaS, local business, restaurant, portfolio,
+course or nonprofit, or choose **Custom**. You get an outline to edit, and a layout check points out
+anything that goes against the research
+([the layouts and the studies behind them](docs/website-builder-layouts.md)). The page is then
+written section by section and opened in a drag-and-drop editor, where you can also select a section
+and say what to change. Saving gives you a standalone `index.html`.
+
+This one needs a **Hugging Face PRO account**, because it runs on a ZeroGPU Space in your own
+account. *Set it up for me* creates that Space, which is public, and the GPU time comes out of your
+own quota. Your token needs write access for the setup.
 
 **Guest Post Suggester.** Finds sites that publish outside contributors, ranked by authority,
 and pulls out their submission details.
@@ -688,6 +702,7 @@ Set these in your environment, or in a `.env` file in `backend/`:
 | `BLOG_WRITER_SPACE` | Blog Writer | The Space you deployed, e.g. `you/blog-writer`. |
 | `TRANCO_MIRROR_URL` | Blog Writer links | Your deployment of `cloudflare/tranco-mirror`. Defaults to the repo owner's; if it can't be reached, the app falls back to tranco-list.eu. |
 | `BRAVE_SEARCH_API_KEY` | Blog Writer links (optional) | Uses Brave Search to find outbound-link candidates instead of DuckDuckGo's HTML page. |
+| `WEBSITE_BUILDER_SPACE` | Website Builder, *From a layout* | Your ZeroGPU Space built from `resources/website-builder-space`, e.g. `you/website-builder`. The setup button fills this in for you. |
 | `EMAIL_WRITER_SPACE` | Email Writer | Your email-model Space. Defaults to the repo owner's public one. |
 | `BRANDFORGE_SPACE` | Brand Studio | Your brand-model Space. Also settable in Settings. |
 | `MARKETING_PLAN_SPACE` | Marketing Plan | A Space that generates the whole plan — see [Generating plans on a Space](#generating-plans-on-a-space). Without it, plans are built on this machine as before. Also settable in Settings. |
@@ -938,6 +953,9 @@ between you and them, not conditions on this repo.
 | [Reacher](https://github.com/reacherhq/check-if-email-exists) | AGPL-3.0 **or** commercial | Email verification. Reacher's own terms say commercial use needs either an AGPL-compatible codebase or a paid licence — if you use the Lead Gen Agent commercially, that's yours to sort out with them. |
 
 ### Notable libraries
+
+The Website Builder editor bundles **GrapesJS** (BSD-3-Clause), Tailwind's in-browser build
+**@tailwindcss/browser** (MIT) and **Font Awesome 4.7** (CSS MIT, font SIL OFL 1.1).
 
 Other notable dependencies: **faster-whisper** (MIT), **yt-dlp** (Unlicense),
 **ChromaDB** (Apache-2.0), **Sentence Transformers** (Apache-2.0), **FastAPI**, **Electron**

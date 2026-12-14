@@ -129,6 +129,8 @@ hiddenimports = [
     "app.fbigtopics.stats",
     # Website Builder: render.py imports Playwright inside the function.
     "app.routers.website_builder",
+    "app.routers.website_pages",
+    "app.routers.spaces",
     "app.websitebuilder.sources",
     "app.websitebuilder.figma",
     "app.websitebuilder.render",
