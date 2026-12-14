@@ -22,11 +22,12 @@ export type Tool =
   | 'video'
   | 'caption'
   | 'fbtopics'
+  | 'website'
   | null
 
 export interface LibraryItem {
   id: string
-  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video' | 'Caption'
+  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video' | 'Caption' | 'Website'
   title: string
   subtitle: string
   created_at: string
@@ -116,6 +117,16 @@ export interface CaptionFields {
   /** Ads only. */
   button: string
   headline: string
+}
+
+export interface WebsiteFields {
+  businessName: string
+  description: string
+  audience: string
+  /** The page's main call to action. */
+  goal: string
+  style: string
+  brandVoiceId: string
 }
 
 export interface VideoFields {
@@ -241,6 +252,15 @@ export const DEFAULT_DOCU_FIELDS: DocuFields = {
 
 export const DEFAULT_EMAIL_FIELDS: EmailFields = {
   instruction: ''
+}
+
+export const DEFAULT_WEBSITE_FIELDS: WebsiteFields = {
+  businessName: '',
+  description: '',
+  audience: '',
+  goal: '',
+  style: 'clean, modern, friendly',
+  brandVoiceId: ''
 }
 
 export const DEFAULT_CAPTION_FIELDS: CaptionFields = {

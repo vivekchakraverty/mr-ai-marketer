@@ -270,6 +270,20 @@ server's actual rules and makes you read them before it will write anything.
 real campaigns. It also predicts a click-through rate so you can compare drafts — a
 statistical estimate, always labelled as one.
 
+**Website Builder** *(prototype)*. Describe the business and it plans a landing page, writes
+it section by section, and opens it in a drag-and-drop editor ([GrapesJS](https://grapesjs.com)).
+Click any section and type what to change to have it rewritten. Saving files the page in
+your Library and writes a standalone `index.html` you can host on GitHub Pages, Cloudflare
+Pages or a static Hugging Face Space. The model is
+[Qwen2.5-Coder-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct) on a
+**ZeroGPU** Space you deploy from [`resources/website-builder-space`](resources/website-builder-space)
+(hosting one needs a Hugging Face PRO account). Calls carry your token, so they use your own
+ZeroGPU quota. ZeroGPU caps how long one GPU call may run, so the page is never generated in
+one go: one call plans it, one call writes each section, one call does each rewrite, and long
+lists are split across sections before anything is sent. A section that still runs out of
+time is retried once with a shorter prompt; if that fails too, it becomes a placeholder you
+can rewrite. Set the Space in **Settings → Writer Spaces**.
+
 **Hashtag Suggester.** Built into both post composers. Ranks tags on fit to your draft, what's
 trending, and real usage numbers. When it can't get real data it says so rather than guessing.
 
@@ -484,6 +498,7 @@ Set these in your environment, or in a `.env` file in `backend/`:
 | --- | --- | --- |
 | `HF_TOKEN` | Almost everything | Your Hugging Face token. Can also be set in the Settings screen. |
 | `BLOG_WRITER_SPACE` | Blog Writer | The Space you deployed, e.g. `you/blog-writer`. |
+| `WEBSITE_BUILDER_SPACE` | Website Builder | Your ZeroGPU Space built from `resources/website-builder-space`, e.g. `you/website-builder`. |
 | `EMAIL_WRITER_SPACE` | Email Writer | Your email-model Space. |
 | `BRANDFORGE_SPACE` | Brand Studio | Your brand-model Space. Also settable in Settings. |
 | `MARKETING_PLAN_SPACE` | Marketing Plan | A Space that generates the whole plan — see [Generating plans on a Space](#generating-plans-on-a-space). Without it, plans are built on this machine as before. Also settable in Settings. |
@@ -708,6 +723,9 @@ between you and them, not conditions on this repo.
 | [Reacher](https://github.com/reacherhq/check-if-email-exists) | AGPL-3.0 **or** commercial | Email verification. Reacher's own terms say commercial use needs either an AGPL-compatible codebase or a paid licence — if you use the Lead Gen Agent commercially, that's yours to sort out with them. |
 
 ### Notable libraries
+
+The Website Builder editor bundles **GrapesJS** (BSD-3-Clause), Tailwind's in-browser build
+**@tailwindcss/browser** (MIT) and **Font Awesome 4.7** (CSS MIT, font SIL OFL 1.1).
 
 Other notable dependencies: **faster-whisper** (MIT), **yt-dlp** (Unlicense),
 **ChromaDB** (Apache-2.0), **Sentence Transformers** (Apache-2.0), **FastAPI**, **Electron**

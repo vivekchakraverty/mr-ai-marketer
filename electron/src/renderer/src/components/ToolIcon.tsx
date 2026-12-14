@@ -12,6 +12,7 @@ export type ToolIconVariant =
   | 'video'
   | 'caption'
   | 'fbtopics'
+  | 'website'
 
 interface Props {
   variant: ToolIconVariant
@@ -31,7 +32,8 @@ const TOOL_COLOR: Record<ToolIconVariant, string> = {
   email: 'var(--tool-email)',
   video: 'var(--tool-video)',
   caption: 'var(--tool-caption)',
-  fbtopics: 'var(--tool-fbtopics)'
+  fbtopics: 'var(--tool-fbtopics)',
+  website: 'var(--tool-website)'
 }
 
 // Organic 4-corner-percentage "blob" radii, one per tool — matches the mockup's hand-drawn
@@ -49,7 +51,8 @@ const TOOL_BLOB: Record<ToolIconVariant, string> = {
   email: '47% 53% 52% 48%',
   video: '54% 46% 49% 51%',
   caption: '46% 54% 51% 49%',
-  fbtopics: '52% 48% 45% 55%'
+  fbtopics: '52% 48% 45% 55%',
+  website: '50% 50% 48% 52%'
 }
 
 export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Element {
@@ -515,6 +518,49 @@ export default function ToolIcon({ variant, size = 38 }: Props): React.JSX.Eleme
               background: 'var(--surface)',
               clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
               transform: 'rotate(35deg)'
+            }}
+          />
+        </div>
+      )
+      break
+    case 'website':
+      // A browser window: a cream page with a tool-coloured title bar and three dots.
+      inner = (
+        <div style={glyphStyle}>
+          <div
+            style={{
+              position: 'absolute',
+              top: 4 * scale,
+              left: 2 * scale,
+              width: 20 * scale,
+              height: 16 * scale,
+              background: 'var(--surface)',
+              borderRadius: 3 * scale
+            }}
+          />
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                top: 6.5 * scale,
+                left: (4.5 + i * 3) * scale,
+                width: 2 * scale,
+                height: 2 * scale,
+                borderRadius: '50%',
+                background: 'var(--tool-website)'
+              }}
+            />
+          ))}
+          <div
+            style={{
+              position: 'absolute',
+              top: 11 * scale,
+              left: 5 * scale,
+              width: 14 * scale,
+              height: 6 * scale,
+              borderRadius: 1.5 * scale,
+              border: `${1.5 * scale}px solid var(--tool-website)`
             }}
           />
         </div>

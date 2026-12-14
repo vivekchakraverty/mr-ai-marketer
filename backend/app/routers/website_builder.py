@@ -1,0 +1,171 @@
+"""Website Builder: brief -> plan -> sections -> edited page -> saved index.html.
+
+Each generate endpoint is one unit of work that fits inside one ZeroGPU call (see
+services/website_builder.py). The screen drives them one at a time — plan, then each section
+in turn — so progress shows as the page fills in, every HTTP request stays short, and a
+failure costs one section rather than the whole page.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from .. import config, db
+from ..services import brand_voice
+from ..services import website_builder as wb
+from ..services.genqueue import queue_slot
+
+router = APIRouter(prefix="/website-builder", tags=["website-builder"])
+
+
+def _space() -> str:
+    try:
+        return config.require_space(config.WEBSITE_BUILDER_SPACE, "WEBSITE_BUILDER_SPACE", "Website Builder")
+    except config.NotConfiguredError as err:
+        raise HTTPException(
+            status_code=400,
+            detail="Website Builder needs its ZeroGPU Space. Deploy resources/website-builder-space to your "
+                   "Hugging Face account and paste its id in Settings → Writer Spaces.",
+        ) from err
+
+
+def _token(token: str) -> str:
+    if not token.strip():
+        raise HTTPException(status_code=400, detail="Please connect your Hugging Face account.")
+    return token.strip()
+
+
+class Brief(BaseModel):
+    businessName: str = ""
+    description: str
+    audience: str = ""
+    goal: str = ""
+    style: str = ""
+
+
+class PlanRequest(Brief):
+    brandVoiceId: str = ""
+    hfToken: str = ""
+
+
+class SectionPlan(BaseModel):
+    id: str
+    kind: str
+    heading: str = ""
+    notes: str = ""
+    items: list[str] = Field(default_factory=list)
+    part: int = 1
+    parts: int = 1
+    continued: bool = False
+
+
+class Plan(BaseModel):
+    siteName: str
+    tagline: str = ""
+    color: str = "indigo"
+    tone: str = ""
+    brief: dict = Field(default_factory=dict)
+    sections: list[SectionPlan]
+
+
+@router.post("/plan", response_model=Plan, dependencies=[Depends(queue_slot("space"))])
+def plan(body: PlanRequest) -> Plan:
+    if not body.description.strip():
+        raise HTTPException(status_code=400, detail="Describe the business first.")
+    space, token = _space(), _token(body.hfToken)
+    voice = brand_voice.load_voice(body.brandVoiceId, compact=True) if body.brandVoiceId else ""
+    try:
+        return Plan(**wb.make_plan(space, token, body.model_dump(), voice))
+    except wb.WebsiteBuilderError as err:
+        raise HTTPException(status_code=502, detail=str(err)) from err
+
+
+class ReplanRequest(BaseModel):
+    plan: Plan
+
+
+@router.post("/normalize", response_model=Plan)
+def normalize(body: ReplanRequest) -> Plan:
+    """Re-check a plan the user edited (added, removed, reordered sections). No GPU.
+
+    Re-runs the split, so a list the user lengthened past one call's worth is broken up
+    again before anything is generated from it.
+    """
+    p = body.plan.model_dump()
+    return Plan(**wb.normalize_plan(p, p.get("brief") or {}))
+
+
+class SectionRequest(BaseModel):
+    plan: Plan
+    sectionId: str
+    hfToken: str = ""
+
+
+class SectionResult(BaseModel):
+    id: str
+    html: str
+    complete: bool
+    calls: int
+    seconds: float
+
+
+@router.post("/section", response_model=SectionResult, dependencies=[Depends(queue_slot("space"))])
+def section(body: SectionRequest) -> SectionResult:
+    space, token = _space(), _token(body.hfToken)
+    try:
+        return SectionResult(**wb.write_section(space, token, body.plan.model_dump(), body.sectionId))
+    except wb.WebsiteBuilderError as err:
+        raise HTTPException(status_code=502, detail=str(err)) from err
+
+
+class ReviseRequest(SectionRequest):
+    html: str
+    instruction: str
+
+
+@router.post("/revise", response_model=SectionResult, dependencies=[Depends(queue_slot("space"))])
+def revise(body: ReviseRequest) -> SectionResult:
+    space, token = _space(), _token(body.hfToken)
+    try:
+        return SectionResult(**wb.revise_section(space, token, body.plan.model_dump(), body.sectionId, body.html,
+                                                 body.instruction))
+    except wb.WebsiteBuilderError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+
+class SaveRequest(BaseModel):
+    title: str
+    html: str
+    css: str = ""
+    description: str = ""
+    libraryId: str = ""
+
+
+class SaveResult(BaseModel):
+    libraryId: str
+    path: str
+    url: str
+    document: str
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "website"
+
+
+@router.post("/save", response_model=SaveResult)
+def save(body: SaveRequest) -> SaveResult:
+    """Write the edited page as a standalone index.html and file it in the Library."""
+    if not body.html.strip():
+        raise HTTPException(status_code=400, detail="The page is empty.")
+    document = wb.assemble_document(body.title, body.html, body.css, body.description)
+    folder = config.OUTPUTS_DIR / "websites" / f"{_slug(body.title)}-{uuid.uuid4().hex[:6]}"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "index.html"
+    path.write_text(document, encoding="utf-8")
+    url = "/outputs/" + path.resolve().relative_to(config.OUTPUTS_DIR.resolve()).as_posix()
+    item = db.add_item(tool="Website", title=(body.title or "Website")[:80], subtitle="Website · landing page",
+                       content=document, output_path=str(path))
+    return SaveResult(libraryId=item["id"], path=str(path), url=url, document=document)

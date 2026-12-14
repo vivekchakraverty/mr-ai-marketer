@@ -108,10 +108,11 @@ function gameAnalysisEnv(): Record<string, string> {
 }
 
 function writerSpaceEnv(): Record<string, string> {
-  const { blogWriter, emailWriter } = getSettings().writerSpaces
+  const { blogWriter, emailWriter, websiteBuilder } = getSettings().writerSpaces
   const env: Record<string, string> = {}
   if (blogWriter.trim()) env.BLOG_WRITER_SPACE = blogWriter.trim()
   if (emailWriter.trim()) env.EMAIL_WRITER_SPACE = emailWriter.trim()
+  if (websiteBuilder.trim()) env.WEBSITE_BUILDER_SPACE = websiteBuilder.trim()
   return env
 }
 

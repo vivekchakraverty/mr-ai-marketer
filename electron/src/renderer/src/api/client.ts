@@ -1,5 +1,5 @@
 import type { DocuFields, GuestFields, LibraryItem, PlanFields, TutorialFields } from '../state/types'
-import type { BlogFields, CaptionFields } from '../state/types'
+import type { BlogFields, CaptionFields, WebsiteFields } from '../state/types'
 import type { Workbooks as TrackerWorkbooks } from '../components/tracker/formulas'
 import { reportError } from '../state/errors'
 
@@ -3915,4 +3915,90 @@ export async function measureTumblrPosts(): Promise<{
   note: string
 }> {
   return postJson('/tumblr-post/measure', await tumblrAuth())
+}
+
+// --- Website Builder -----------------------------------------------------------------------
+//
+// Runs on the user's ZeroGPU Space, where every call has a hard time cap. The page is built
+// as a sequence of calls that each fit inside one: a plan, then one per section, then one per
+// rewrite. The screen drives them one at a time so the page fills in as it goes.
+
+export type WebsiteSectionKind =
+  | 'navbar'
+  | 'hero'
+  | 'features'
+  | 'services'
+  | 'about'
+  | 'stats'
+  | 'testimonials'
+  | 'pricing'
+  | 'faq'
+  | 'cta'
+  | 'contact'
+  | 'footer'
+
+export interface WebsiteSectionPlan {
+  id: string
+  kind: WebsiteSectionKind
+  heading: string
+  notes: string
+  items: string[]
+  /** A list too long for one GPU call is split into parts; 1 of 1 when it wasn't. */
+  part: number
+  parts: number
+  continued: boolean
+}
+
+export interface WebsitePlan {
+  siteName: string
+  tagline: string
+  color: string
+  tone: string
+  brief: Record<string, string>
+  sections: WebsiteSectionPlan[]
+}
+
+export interface WebsiteSectionResult {
+  id: string
+  html: string
+  /** False when even the smaller retry ran past one call and a placeholder went in instead. */
+  complete: boolean
+  calls: number
+  seconds: number
+}
+
+export interface WebsiteSaveResult {
+  libraryId: string
+  path: string
+  url: string
+  document: string
+}
+
+async function hfToken(): Promise<string> {
+  return (await window.api.settings.getHfToken()) ?? ''
+}
+
+export async function planWebsite(fields: WebsiteFields): Promise<WebsitePlan> {
+  return postJson('/website-builder/plan', { ...fields, hfToken: await hfToken() })
+}
+
+export function normalizeWebsitePlan(plan: WebsitePlan): Promise<WebsitePlan> {
+  return postJson('/website-builder/normalize', { plan })
+}
+
+export async function writeWebsiteSection(plan: WebsitePlan, sectionId: string): Promise<WebsiteSectionResult> {
+  return postJson('/website-builder/section', { plan, sectionId, hfToken: await hfToken() })
+}
+
+export async function reviseWebsiteSection(
+  plan: WebsitePlan,
+  sectionId: string,
+  html: string,
+  instruction: string
+): Promise<WebsiteSectionResult> {
+  return postJson('/website-builder/revise', { plan, sectionId, html, instruction, hfToken: await hfToken() })
+}
+
+export function saveWebsite(title: string, html: string, css: string, description: string): Promise<WebsiteSaveResult> {
+  return postJson('/website-builder/save', { title, html, css, description })
 }
