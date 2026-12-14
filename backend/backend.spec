@@ -59,6 +59,8 @@ hiddenimports = [
     "app.services.buyer_personas2_models",
     "app.routers.blog_writer",
     "app.routers.blog_publisher",
+    "app.services.blog_images",
+    "app.services.docx_images",
     "app.blogpublisher.publisher",
     "app.blogpublisher.html_site",
     "app.blogpublisher.wordpress",

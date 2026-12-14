@@ -290,6 +290,22 @@ Relevance is scored with the small `BAAI/bge-small-en-v1.5` embedding model, run
 Links are only placed where the score clears a threshold, so a thin topic can get fewer
 links. The links appear in both the article and the .docx.
 
+**Pictures (optional).** Choose one of 12 styles and 1–5 pictures: Photo, Cinematic, Flat
+vector, Editorial, Isometric, 3D render, Watercolour, Line art, Minimal, Retro poster, Paper cut or
+Anime. A small writing model plans one picture for the opening and for evenly spread
+sections. The pictures are drawn with free Hugging Face models (FLUX.1-schnell first, then
+FLUX.1-dev and SDXL), on **your own** Hugging Face token from Settings, so they use your free
+monthly inference credits. The token needs the "Make calls to Inference Providers"
+permission. Each picture gets:
+
+- a caption under it;
+- alt text of at most 125 characters that names the primary keyword. If the model's
+  description leaves the keyword out, it is added at the front.
+
+The pictures go into the article and the .docx, and are saved next to the .docx, where Blog
+Publisher picks them up. Each picture can have its caption, alt text, prompt or style edited
+and be redrawn; the saved article and the .docx are updated to match.
+
 The Tranco list is served from a Cloudflare Worker (`cloudflare/tranco-mirror/`) that keeps
 a daily copy in R2. The app downloads it about once a week into a local index, so lookups
 never depend on tranco-list.eu being up.
