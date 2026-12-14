@@ -596,6 +596,23 @@ export default function Settings(): React.JSX.Element {
           </Section>
 
           <Section
+            title="Figma"
+            optional
+            blurb="Lets Website Builder read Figma links. Create a personal access token in Figma → Settings → Security with read access to file content."
+            accent="var(--tool-website)"
+          >
+            <label style={label}>Personal access token</label>
+            <input
+              type="password"
+              value={settings.figmaToken ?? ''}
+              onChange={(e) => setSettings((s) => ({ ...s, figmaToken: e.target.value }))}
+              placeholder="figd_••••••••••••"
+              autoComplete="off"
+              style={textInput}
+            />
+          </Section>
+
+          <Section
             title="Games — IGDB"
             optional
             blurb="Connect the Twitch application you registered to find comparable games, ratings and platform metadata in Align → Games. Save these credentials, then restart the app."

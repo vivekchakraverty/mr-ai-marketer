@@ -1,0 +1,17 @@
+# Tranco top-1M mirror: keeps a copy of the daily Tranco list in R2 so the app never
+# depends on tranco-list.eu being up. Deployed as `tranco-mirror` on workers.dev.
+#   npx wrangler r2 bucket create tranco-list   (once)
+#   npx wrangler deploy
+name = "tranco-mirror"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "tranco-list"
+
+[triggers]
+# Hourly, but a run only downloads when the stored copy was last checked 20+ hours ago,
+# so in practice this is one download a day (and a quick retry if a day's fetch failed).
+crons = ["17 * * * *"]

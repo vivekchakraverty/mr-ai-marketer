@@ -245,6 +245,8 @@ export interface CloudPostingSettings {
 export interface AppSettings {
   hfToken: string
   youtubeApiKey: string
+  /** Figma personal access token, for Website Builder's Figma links. */
+  figmaToken: string
   hfAssets: HfAssetSettings
   // Mastodon Post Creator. The instance is not a secret and is the more important
   // of the two — it decides the rules and the character limit. The token is only
@@ -274,6 +276,9 @@ export interface AppSettings {
   telegram: TelegramSettings
   setupWizard: SetupWizardSettings
   cloudPosting: CloudPostingSettings
+  /** Blog Publisher: site id -> its password, token or connection key. The backend database
+   *  holds everything else about a site and never this. */
+  blogSiteSecrets: Record<string, string>
 }
 
 /**
@@ -323,6 +328,7 @@ export type SettingsPatch = Partial<
 export const EMPTY_SETTINGS: AppSettings = {
   hfToken: '',
   youtubeApiKey: '',
+  figmaToken: '',
   hfAssets: { influencerRepo: '', guestPostRepo: '', ctrModelRepo: '' },
   mastodonInstance: '',
   mastodonAccessToken: '',
@@ -359,5 +365,6 @@ export const EMPTY_SETTINGS: AppSettings = {
     mastodonConnectedAt: '',
     blueskyDid: '',
     blueskyConnectedAt: ''
-  }
+  },
+  blogSiteSecrets: {}
 }

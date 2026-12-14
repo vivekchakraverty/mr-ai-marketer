@@ -267,6 +267,20 @@ async function handOverCloudPosting(): Promise<void> {
   }
 }
 
+/** Give the blog scheduler the password or key for each connected website. Memory only on the
+ * other side, so a post due later can go out without any of them being written to disk. */
+async function handOverBlogSiteSecrets(): Promise<void> {
+  try {
+    await fetch(`${BACKEND_URL}/blog-publisher/credentials`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-mraim-token': API_TOKEN },
+      body: JSON.stringify({ secrets: getSettings().blogSiteSecrets })
+    })
+  } catch {
+    // Backend not up. Scheduled posts wait rather than fail until it has them.
+  }
+}
+
 async function handOverMastodonKeys(): Promise<void> {
   try {
     const settings = getSettings()
@@ -493,6 +507,7 @@ if (singleInstance) app.whenReady().then(async () => {
   void handOverTumblrKeys()
   void handOverMastodonKeys()
   void handOverCloudPosting()
+  void handOverBlogSiteSecrets()
 
   await createWindow()
 

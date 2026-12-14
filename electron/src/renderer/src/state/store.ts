@@ -67,6 +67,8 @@ export function withTags(draft: EngageHandoff): string {
 ${tags}` : body
 }
 
+export type DistributeView = 'channels' | 'sites' | 'editor'
+
 interface AppState {
   route: Route
   tool: Tool
@@ -114,6 +116,19 @@ interface AppState {
   goManage: () => void
   goCommunity: () => void
   goDistribute: () => void
+  distributeView: DistributeView
+  setDistributeView: (view: DistributeView) => void
+  /** Where the website editor should open, cleared once it has. */
+  siteEditorTarget: { siteId: string; postId?: string } | null
+  openSiteEditor: (siteId: string, postId?: string) => void
+  clearSiteEditorTarget: () => void
+  /** site id -> the folder last looked at, so closing a page returns to it. */
+  siteEditorFolder: Record<string, string>
+  setSiteEditorFolder: (siteId: string, folder: string) => void
+  /** A Library article on its way to the blog composer, cleared once it has been loaded. */
+  blogDraftItemId: string | null
+  openBlogPublisher: (libraryItemId: string) => void
+  clearBlogDraftItem: () => void
   goLibrary: () => void
   goSettings: () => void
   openTool: (tool: Exclude<Tool, null>) => void
@@ -227,6 +242,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   goManage: () => set({ route: 'manage', tool: null, readerItem: null }),
   goCommunity: () => set({ route: 'community', tool: null, readerItem: null }),
   goDistribute: () => set({ route: 'distribute', tool: null, readerItem: null }),
+  distributeView: 'channels',
+  setDistributeView: (view) => set({ distributeView: view }),
+  siteEditorTarget: null,
+  openSiteEditor: (siteId, postId) => set({ distributeView: 'editor', siteEditorTarget: { siteId, postId } }),
+  clearSiteEditorTarget: () => set({ siteEditorTarget: null }),
+  siteEditorFolder: {},
+  setSiteEditorFolder: (siteId, folder) =>
+    set((s) => ({ siteEditorFolder: { ...s.siteEditorFolder, [siteId]: folder } })),
+  blogDraftItemId: null,
+  openBlogPublisher: (libraryItemId) =>
+    set({ route: 'distribute', tool: null, readerItem: null, distributeView: 'sites', blogDraftItemId: libraryItemId }),
+  clearBlogDraftItem: () => set({ blogDraftItemId: null }),
   goLibrary: () => set({ route: 'library', tool: null, readerItem: null }),
   goSettings: () => set({ route: 'settings', tool: null, readerItem: null }),
   openTool: (tool) => set({ route: 'create', tool, readerItem: null }),

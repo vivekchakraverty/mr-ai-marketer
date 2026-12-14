@@ -112,6 +112,17 @@ EMAIL_WRITER_SPACE = os.environ.get(
     "EMAIL_WRITER_SPACE", "vivekchakraverty/marketing-email-writer"
 ).strip()
 BRANDFORGE_SPACE = os.environ.get("BRANDFORGE_SPACE", "").strip()
+
+# Where the Blog Writer gets the Tranco top-1M list it checks outbound links against.
+# A second exception to "no default", for the same reason as the Email Writer: it is the
+# repo owner's Cloudflare Worker (source in cloudflare/tranco-mirror/), which copies the
+# daily list into R2 so link-building never depends on tranco-list.eu being up. A fork
+# can deploy its own copy of that Worker and point TRANCO_MIRROR_URL at it; if the mirror
+# is unreachable the app falls back to tranco-list.eu directly.
+# `or`, not a get() default: a .env copied from .env.example has the line but no value.
+TRANCO_MIRROR_URL = (
+    os.environ.get("TRANCO_MIRROR_URL", "").strip() or "https://tranco-mirror.vivekchakraverty.workers.dev"
+).rstrip("/")
 MARKETING_PLAN_RAG_DATASET = os.environ.get("MARKETING_PLAN_RAG_DATASET", "").strip()
 
 # The Space that generates the marketing plan end to end — keyword research, the SEO,

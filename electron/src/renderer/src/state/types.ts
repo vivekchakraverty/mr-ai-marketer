@@ -22,11 +22,12 @@ export type Tool =
   | 'video'
   | 'caption'
   | 'fbtopics'
+  | 'website'
   | null
 
 export interface LibraryItem {
   id: string
-  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video' | 'Caption'
+  tool: 'Plan' | 'Blog' | 'Guest' | 'Tutorial' | 'Docs' | 'Social' | 'Email' | 'Brand' | 'Topics' | 'Video' | 'Caption' | 'Website'
   title: string
   subtitle: string
   created_at: string
@@ -55,6 +56,8 @@ export interface BlogFields {
   brief: string
   targetWordCount: number
   contentGoal: string
+  /** The user's own site; its sitemap supplies the 2-3 internal links. Optional. */
+  siteUrl: string
 }
 
 export interface GuestFields {
@@ -195,7 +198,8 @@ export const DEFAULT_BLOG_FIELDS: BlogFields = {
   secondaryKeyword: '',
   brief: '',
   targetWordCount: 1200,
-  contentGoal: 'Informational'
+  contentGoal: 'Informational',
+  siteUrl: ''
 }
 
 export const DEFAULT_GUEST_FIELDS: GuestFields = {

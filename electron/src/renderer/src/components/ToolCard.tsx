@@ -22,7 +22,8 @@ const TOOL_LINK_COLOR: Record<ToolIconVariant, string> = {
   email: '#c9752f',
   video: '#b5476b',
   caption: '#6a5acd',
-  fbtopics: '#b07a12'
+  fbtopics: '#b07a12',
+  website: '#2f74a8'
 }
 
 export default function ToolCard({ icon, title, description, onClick, index, size = 'home' }: Props): React.JSX.Element {

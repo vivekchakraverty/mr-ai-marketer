@@ -58,6 +58,17 @@ hiddenimports = [
     "app.services.buyer_personas2",
     "app.services.buyer_personas2_models",
     "app.routers.blog_writer",
+    "app.routers.blog_publisher",
+    "app.blogpublisher.publisher",
+    "app.blogpublisher.html_site",
+    "app.blogpublisher.wordpress",
+    "app.blogpublisher.transports",
+    "app.blogpublisher.backups",
+    "app.blogpublisher.page_edit",
+    "app.blogpublisher.cms",
+    "app.routers.site_cms",
+    # Imported only when an SFTP site is used.
+    "paramiko",
     "app.routers.email_writer",
     "app.services.ctr_predictor",
     "app.routers.guest_post",
@@ -114,6 +125,13 @@ hiddenimports = [
     "app.captionwriter.modal_backend",
     "app.routers.fbig_topics",
     "app.fbigtopics.stats",
+    # Website Builder: render.py imports Playwright inside the function.
+    "app.routers.website_builder",
+    "app.websitebuilder.sources",
+    "app.websitebuilder.figma",
+    "app.websitebuilder.render",
+    "app.websitebuilder.generate",
+    "app.websitebuilder.package",
     "app.routers.influencer_db",
     # The Community section. Both halves are listed: the bot poller and the Telethon account
     # client are reached through routers rather than imported at module scope anywhere on the

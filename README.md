@@ -98,7 +98,7 @@ accounts. The search tools use free public sources. The database is a file on yo
 Download the latest `mr-ai-marketer-Setup-<version>-x64.exe` from
 [Releases](../../releases) and run it. Windows 10/11, 64-bit. Nothing else to install —
 Python and the whole engine are inside the installer, which is why it's around 600MB.
-For version 2.0.0, open the [v2.0.0 release](../../releases/tag/v2.0.0) and choose the
+For version 2.1.0, open the [v2.1.0 release](../../releases/tag/v2.1.0) and choose the
 Windows installer there.
 
 **Windows will warn you before it runs.** You'll get a blue *"Windows protected your PC"*
@@ -247,6 +247,37 @@ Mastodon timing is specific to your server.
 ### Create
 
 **Blog Writer.** SEO-shaped articles from a topic and a keyword, exported as a Word document.
+After writing, it adds links:
+
+- **Outbound:** 2–4 per 1,000 words. They go only to sites on the
+  [Tranco](https://tranco-list.eu) top-1M list that showed up in a web search for the topic
+  and its section headings. Social media and Q&A sites are skipped, and every page is
+  checked to make sure it loads.
+- **Internal:** 2–3 to your own pages, if you enter your website. They're taken from its
+  sitemap, its WordPress API or its RSS feed.
+
+Relevance is scored with the small `BAAI/bge-small-en-v1.5` embedding model, run locally.
+Links are only placed where the score clears a threshold, so a thin topic can get fewer
+links. The links appear in both the article and the .docx.
+
+The Tranco list is served from a Cloudflare Worker (`cloudflare/tranco-mirror/`) that keeps
+a daily copy in R2. The app downloads it about once a week into a local index, so lookups
+never depend on tranco-list.eu being up.
+
+**Website Builder.** Turns a design into website code you can deploy. It accepts:
+
+- an HTML mockup: an `.html` file, a `.zip` with its CSS, images and fonts, or a public link
+- a Claude Design mockup: its HTML or `.zip` export, or a public share link
+- a Figma link: a frame or a file, read through the Figma API with a personal access
+  token you add in Settings
+
+Mockups are rendered in headless Chromium first, so the model sees what the design looks
+like, not just its markup. Figma frames come with a layer spec (auto-layout, spacing,
+colors, type), their images and their icons as SVG. A Hugging Face vision model (Qwen3-VL,
+then Qwen2.5-VL, then Gemma 3) writes semantic, responsive, accessible HTML + CSS or
+Tailwind. If no vision model is available, coding models are used. You get a live
+preview at desktop, tablet and mobile widths, the design side by side, the code, a
+downloadable `.zip`, and a box to ask for changes.
 
 **Guest Post Suggester.** Finds sites that publish outside contributors, ranked by authority,
 and pulls out their submission details.
@@ -321,6 +352,28 @@ without writing any code.
 The **Distribution Calendar** shows scheduled posts alongside country and regional
 observances. Dates are displayed in your local time zone; see the
 [calendar guide](docs/distribution-calendar.md).
+
+**Distribute → Blog sites** publishes articles to your own websites, now or on a schedule:
+
+* **WordPress**, through a small plugin that comes with the app. Save the zip from *Connect a
+  site*, upload it in WordPress, create a connection key under Settings → Mr. AI Marketer, and
+  paste that key into the app. WordPress holds scheduled posts, so they go out with the app closed.
+* **Plain HTML sites**, over SFTP, FTPS, FTP, or a GitHub repository that your host deploys from.
+  Scheduled posts need the app open; one that was missed goes out the next time you open it.
+
+Nothing is published to a site until it is verified as yours. For an HTML site the app uploads a
+small file and reads it back from the public address; for WordPress the plugin and the app each
+prove they hold the same key. Publishing never overwrites a page it did not create.
+
+**Distribute → Website editor** looks after what is already on a connected plain HTML site:
+
+* **Posts**: write, edit, preview in your site's own design, and delete. A new post or a change to a
+  live one can go out now or on the same schedule as Blog sites, and the blog's front page keeps up.
+* **Pages and pictures**: change a page's text, title, description and pictures without touching its
+  design, or edit its HTML. Start new pages from a copy of an existing one. Page edits are saved to
+  the site at once; only posts can be scheduled.
+* **Undo**: every file is copied to this computer before it is replaced or deleted, so a change can be
+  put back. The last 20 copies of each file are kept, and they are not part of a database backup.
 
 Reddit posts and Discord replies always pause for your approval before they go out. That's
 deliberate: it's the line between automation that builds an audience and automation that
@@ -484,6 +537,8 @@ Set these in your environment, or in a `.env` file in `backend/`:
 | --- | --- | --- |
 | `HF_TOKEN` | Almost everything | Your Hugging Face token. Can also be set in the Settings screen. |
 | `BLOG_WRITER_SPACE` | Blog Writer | The Space you deployed, e.g. `you/blog-writer`. |
+| `TRANCO_MIRROR_URL` | Blog Writer links | Your deployment of `cloudflare/tranco-mirror`. Defaults to the repo owner's; if it can't be reached, the app falls back to tranco-list.eu. |
+| `BRAVE_SEARCH_API_KEY` | Blog Writer links (optional) | Uses Brave Search to find outbound-link candidates instead of DuckDuckGo's HTML page. |
 | `EMAIL_WRITER_SPACE` | Email Writer | Your email-model Space. |
 | `BRANDFORGE_SPACE` | Brand Studio | Your brand-model Space. Also settable in Settings. |
 | `MARKETING_PLAN_SPACE` | Marketing Plan | A Space that generates the whole plan — see [Generating plans on a Space](#generating-plans-on-a-space). Without it, plans are built on this machine as before. Also settable in Settings. |

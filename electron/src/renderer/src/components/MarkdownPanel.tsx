@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Components } from 'react-markdown'
+import BackendImage from './BackendImage'
 
 const components: Components = {
   h1: (props) => <h1 style={{ font: "700 30px/1.2 'Kalam'", color: 'var(--ink)', margin: '12px 0 0' }} {...props} />,
@@ -30,6 +31,13 @@ const components: Components = {
   strong: (props) => <strong style={{ fontWeight: 700, color: 'var(--ink)' }} {...props} />,
   em: (props) => <em {...props} />,
   a: (props) => <a {...props} />,
+  // The app's own pictures need the session token, which a plain <img> cannot send.
+  img: ({ src, alt }) =>
+    typeof src === 'string' && src.startsWith('/outputs/') ? (
+      <BackendImage url={decodeURI(src)} alt={alt ?? ''} saveable={false} style={{ maxWidth: '100%', borderRadius: 10 }} />
+    ) : (
+      <img src={src} alt={alt ?? ''} style={{ maxWidth: '100%' }} />
+    ),
   input: ({ ...props }) => (
     // GFM task-list checkboxes ("- [ ]"): render read-only, brand-accented.
     <input {...props} disabled style={{ marginRight: 8, accentColor: 'var(--accent)', verticalAlign: 'middle' }} />

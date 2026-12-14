@@ -647,6 +647,19 @@ export interface BlogImage {
   caption: string | null
 }
 
+/** A link the backend placed in the article. Outbound links all go to Tranco top-1M
+ *  domains; internal ones come from the user's own sitemap. */
+export interface BlogLink {
+  kind: 'outbound' | 'internal'
+  url: string
+  anchor: string
+  title: string
+  domain: string
+  /** Relevance score; its scale depends on the model that scored it. */
+  score: number
+  trancoRank: number | null
+}
+
 export interface GenerateBlogResponse {
   title: string
   markdown: string
@@ -654,6 +667,10 @@ export interface GenerateBlogResponse {
   docxPath: string | null
   docxUrl: string | null
   libraryId: string
+  links: BlogLink[]
+  /** Why fewer links than the budget were added, which model scored them, etc. */
+  linkNotes: string[]
+  wordCount: number
 }
 
 /**
@@ -3915,4 +3932,64 @@ export async function measureTumblrPosts(): Promise<{
   note: string
 }> {
   return postJson('/tumblr-post/measure', await tumblrAuth())
+}
+
+// ---------------------------------------------------------------- Website Builder
+
+export type WebsiteSource = 'html' | 'claude' | 'figma'
+export type WebsiteStack = 'html' | 'tailwind'
+
+export interface WebsiteBuild {
+  runId: string
+  title: string
+  source: string
+  stack: WebsiteStack
+  model: string
+  files: { name: string; content: string }[]
+  assets: string[]
+  /** index.html with CSS, JS and assets inlined, for a sandboxed iframe. */
+  previewHtml: string
+  /** /outputs URLs of the design screenshots the model worked from. */
+  designImages: string[]
+  zipPath: string
+  zipUrl: string
+  sitePath: string
+  notes: string[]
+  libraryId: string
+}
+
+export interface BuildWebsiteInput {
+  source: WebsiteSource
+  file: File | null
+  url: string
+  stack: WebsiteStack
+  instructions: string
+}
+
+export async function buildWebsite(input: BuildWebsiteInput): Promise<WebsiteBuild> {
+  const settings = await window.api.settings.getAll()
+  const form = new FormData()
+  form.append('source', input.source)
+  form.append('url', input.url)
+  form.append('stack', input.stack)
+  form.append('instructions', input.instructions)
+  form.append('hfToken', settings.hfToken ?? '')
+  form.append('figmaToken', settings.figmaToken ?? '')
+  if (input.file && input.source !== 'figma') form.append('file', input.file)
+  const path = '/website-builder/build'
+  const res = await fetch(`${backendUrl}${path}`, { method: 'POST', headers: authHeaders(), body: form })
+  if (!res.ok) throw await errorFrom(res, path)
+  return res.json()
+}
+
+export async function reviseWebsite(runId: string, instruction: string): Promise<WebsiteBuild> {
+  const hfToken = (await window.api.settings.getHfToken()) ?? ''
+  return postJson('/website-builder/revise', { runId, instruction, hfToken })
+}
+
+/** The bytes of a backend /outputs file, fetched with the session token. */
+export async function fetchOutputBytes(path: string): Promise<Uint8Array> {
+  const res = await fetch(`${backendUrl}${path}`, { headers: authHeaders() })
+  if (!res.ok) throw new Error(`Couldn't load ${path} (HTTP ${res.status})`)
+  return new Uint8Array(await res.arrayBuffer())
 }
