@@ -119,7 +119,7 @@ Oracle features use your own free accounts.
 Download the latest `mr-ai-marketer-Setup-<version>-x64.exe` from
 [Releases](../../releases) and run it. Windows 10/11, 64-bit. Nothing else to install —
 Python and the whole engine are inside the installer, which is why it's around 600MB.
-For version 3.0.0, open the [v3.0.0 release](../../releases/tag/v3.0.0) and choose the
+For version 3.1.0, open the [v3.1.0 release](../../releases/tag/v3.1.0) and choose the
 Windows installer there. The macOS and Linux downloads on the same page are experimental.
 
 **Windows will warn you before it runs.** You'll get a blue *"Windows protected your PC"*
