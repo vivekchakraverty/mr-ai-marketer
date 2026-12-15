@@ -123,6 +123,11 @@ BRANDFORGE_SPACE = os.environ.get("BRANDFORGE_SPACE", "").strip()
 TRANCO_MIRROR_URL = (
     os.environ.get("TRANCO_MIRROR_URL", "").strip() or "https://tranco-mirror.vivekchakraverty.workers.dev"
 ).rstrip("/")
+# The ZeroGPU Space the Website Builder runs on (resources/website-builder-space). No default,
+# for the reason above — and because a ZeroGPU Space can only be hosted from a PRO account,
+# so there is no free one to point everyone at. Calls carry the user's own token, so the
+# GPU time comes out of their ZeroGPU quota.
+WEBSITE_BUILDER_SPACE = os.environ.get("WEBSITE_BUILDER_SPACE", "").strip()
 MARKETING_PLAN_RAG_DATASET = os.environ.get("MARKETING_PLAN_RAG_DATASET", "").strip()
 
 # The Space that generates the marketing plan end to end — keyword research, the SEO,

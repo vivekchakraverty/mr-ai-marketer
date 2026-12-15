@@ -69,6 +69,8 @@ export interface MarketingPlanSettings {
 export interface WriterSpaceSettings {
   blogWriter: string
   emailWriter: string
+  /** The ZeroGPU Space built from resources/website-builder-space. */
+  websiteBuilder: string
 }
 
 /**
@@ -337,7 +339,7 @@ export const EMPTY_SETTINGS: AppSettings = {
   googleAds: { developerToken: '', clientId: '', clientSecret: '', refreshToken: '', loginCustomerId: '' },
   keywordSurfer: { proxyServer: '', proxyUsername: '', proxyPassword: '' },
   marketingPlan: { spaceUrl: '' },
-  writerSpaces: { blogWriter: '', emailWriter: '' },
+  writerSpaces: { blogWriter: '', emailWriter: '', websiteBuilder: '' },
   emailWriterModal: { modalTokenId: '', modalTokenSecret: '', modalProvisionedAt: '' },
   videoBriefModal: { modalTokenId: '', modalTokenSecret: '', modalProvisionedAt: '' },
   captionWriterModal: { modalTokenId: '', modalTokenSecret: '', modalProvisionedAt: '' },

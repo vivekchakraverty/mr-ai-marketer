@@ -1,5 +1,5 @@
 import type { DocuFields, GuestFields, LibraryItem, PlanFields, TutorialFields } from '../state/types'
-import type { BlogFields, CaptionFields } from '../state/types'
+import type { BlogFields, CaptionFields, WebsiteFields } from '../state/types'
 import type { Workbooks as TrackerWorkbooks } from '../components/tracker/formulas'
 import { reportError } from '../state/errors'
 
@@ -4053,4 +4053,167 @@ export async function fetchOutputBytes(path: string): Promise<Uint8Array> {
   const res = await fetch(`${backendUrl}${path}`, { headers: authHeaders() })
   if (!res.ok) throw new Error(`Couldn't load ${path} (HTTP ${res.status})`)
   return new Uint8Array(await res.arrayBuffer())
+}
+
+// --- Website Builder: from a layout -----------------------------------------------------------------------
+//
+// Runs on the user's ZeroGPU Space, where every call has a hard time cap. The page is built
+// as a sequence of calls that each fit inside one: a plan, then one per section, then one per
+// rewrite. The screen drives them one at a time so the page fills in as it goes.
+
+export type WebsiteSectionKind =
+  | 'navbar'
+  | 'hero'
+  | 'features'
+  | 'services'
+  | 'about'
+  | 'stats'
+  | 'testimonials'
+  | 'pricing'
+  | 'faq'
+  | 'cta'
+  | 'contact'
+  | 'footer'
+  | 'logos'
+  | 'steps'
+  | 'gallery'
+  | 'team'
+  | 'comparison'
+  | 'menu'
+
+export interface WebsiteSectionPlan {
+  id: string
+  kind: WebsiteSectionKind
+  /** An arrangement from the catalog's variants for this kind, e.g. a hero with a form. */
+  variant: string
+  heading: string
+  notes: string
+  items: string[]
+  /** A list too long for one GPU call is split into parts; 1 of 1 when it wasn't. */
+  part: number
+  parts: number
+  continued: boolean
+}
+
+export interface WebsitePlan {
+  siteName: string
+  tagline: string
+  color: string
+  tone: string
+  brief: Record<string, string>
+  sections: WebsiteSectionPlan[]
+  layoutId: string
+  warnings: WebsiteLayoutWarning[]
+}
+
+export type EvidenceGrade = 'strong' | 'moderate' | 'practice'
+
+/** Where a section list breaks one of the research rules. Advice, never a blocker. */
+export interface WebsiteLayoutWarning {
+  rule: string
+  message: string
+  evidence: EvidenceGrade
+}
+
+export interface WebsiteLayout {
+  id: string
+  name: string
+  category: string
+  bestFor: string
+  why: string
+  sections: { kind: WebsiteSectionKind; variant: string }[]
+}
+
+export interface WebsiteRule {
+  id: string
+  title: string
+  finding: string
+  evidence: EvidenceGrade
+  sources: { label: string; url: string }[]
+}
+
+export interface WebsiteLayoutCatalog {
+  layouts: WebsiteLayout[]
+  rules: WebsiteRule[]
+  variants: Partial<Record<WebsiteSectionKind, string[]>>
+}
+
+export function getWebsiteLayouts(): Promise<WebsiteLayoutCatalog> {
+  return getJson('/website-pages/layouts')
+}
+
+export interface WebsiteSectionResult {
+  id: string
+  html: string
+  /** False when even the smaller retry ran past one call and a placeholder went in instead. */
+  complete: boolean
+  calls: number
+  seconds: number
+}
+
+export interface WebsiteSaveResult {
+  libraryId: string
+  path: string
+  url: string
+  document: string
+}
+
+async function hfToken(): Promise<string> {
+  return (await window.api.settings.getHfToken()) ?? ''
+}
+
+/** Sent with every call, so a Space set up a moment ago works without restarting the app. */
+async function websiteSpaceAuth(): Promise<{ hfToken: string; spaceId: string }> {
+  const settings = await window.api.settings.getAll()
+  return { hfToken: settings.hfToken || (await hfToken()), spaceId: settings.writerSpaces.websiteBuilder }
+}
+
+export async function planWebsite(fields: WebsiteFields): Promise<WebsitePlan> {
+  return postJson('/website-pages/plan', { ...fields, ...(await websiteSpaceAuth()) })
+}
+
+export function normalizeWebsitePlan(plan: WebsitePlan): Promise<WebsitePlan> {
+  return postJson('/website-pages/normalize', { plan })
+}
+
+export async function writeWebsiteSection(plan: WebsitePlan, sectionId: string): Promise<WebsiteSectionResult> {
+  return postJson('/website-pages/section', { plan, sectionId, ...(await websiteSpaceAuth()) })
+}
+
+export async function reviseWebsiteSection(
+  plan: WebsitePlan,
+  sectionId: string,
+  html: string,
+  instruction: string
+): Promise<WebsiteSectionResult> {
+  return postJson('/website-pages/revise', { plan, sectionId, html, instruction, ...(await websiteSpaceAuth()) })
+}
+
+export function saveWebsite(title: string, html: string, css: string, description: string): Promise<WebsiteSaveResult> {
+  return postJson('/website-pages/save', { title, html, css, description })
+}
+
+// --- One-click Space deploy ----------------------------------------------------------------
+//
+// Creates one of the app's own Spaces in the user's Hugging Face account from the source
+// shipped with the app, then follows it until it is running.
+
+export type DeployableSpace = 'website-builder'
+
+export interface SpaceDeployStatus {
+  status: 'idle' | 'running' | 'building' | 'ready' | 'error'
+  message: string
+  spaceId: string
+  spaceUrl: string
+  /** Hugging Face's own runtime stage once the code is uploaded, e.g. BUILDING, RUNNING. */
+  stage?: string
+  elapsedSeconds: number
+}
+
+export async function deploySpace(key: DeployableSpace): Promise<SpaceDeployStatus> {
+  return postJson(`/spaces/${key}/deploy`, { hfToken: await hfToken() })
+}
+
+export function getSpaceDeployStatus(key: DeployableSpace, spaceId = ''): Promise<SpaceDeployStatus> {
+  return getJson(`/spaces/${key}/status?spaceId=${encodeURIComponent(spaceId)}`, false)
 }
