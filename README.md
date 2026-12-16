@@ -785,42 +785,6 @@ Every part of the result — the composed plan, the keyword research, and the SE
 ads plans — is written to disk as both Markdown and Word, plus the keyword table as CSV and
 Excel. The **Save a copy** row under the plan opens any of them.
 
-### The reference index
-
-Only needed when plans are built locally — a configured `MARKETING_PLAN_SPACE` does its own
-grounding and downloads nothing.
-
-The Marketing Plan tool grounds its advice in a library of marketing books, stored as a
-searchable index of about 104,000 passages. That index is roughly **1.1 GB** — too big to put
-in an installer, so it lives in a **private Hugging Face Dataset** and the app downloads it
-once, on your first plan, using your own token.
-
-To set it up:
-
-```bash
-python scripts/rag/compact_index.py
-```
-
-```bash
-python scripts/rag/publish_index.py --repo your-username/dm-rag-index
-```
-
-Then set `MARKETING_PLAN_RAG_DATASET` to that repo id.
-
-The first script is worth running even if you never publish: the index ships from Chroma with
-a full-text keyword index the app never queries — a second copy of every passage plus an
-inverted index. Dropping it takes the folder from **2.4 GB to 1.1 GB** with *identical*
-retrieval, verified by comparing the exact passages and similarity scores returned before and
-after. The script backs up first and restores itself if anything differs.
-
-The dataset is created **private** by default, and stays that way unless you pass `--public`.
-Whether the index may be shared depends on the licence of the books it was built from — that's
-a decision to make deliberately, not by leaving a flag at its default.
-
-Skip all of this and the tool still works; plans are just written without the retrieval step.
-
----
-
 ## Keeping an eye on it
 
 The repo includes a small standalone monitor, `healthmon/`, that checks the app's
